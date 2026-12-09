@@ -1,0 +1,77 @@
+name: Release
+
+# Publishes chat-engine-py to the configured PyPI index when the version in pyproject.toml
+# is not yet published. Re-running on a push with no version bump is a safe no-op.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && vars.PYPI_SERVER_URL != ''
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check whether current version is already published
+        id: check
+        env:
+          PYPI_SERVER_URL: ${{ vars.PYPI_SERVER_URL }}
+        run: |
+          python3 - <<'PY'
+          import os, tomllib, urllib.error, urllib.request
+
+          with open("pyproject.toml", "rb") as f:
+              project = tomllib.load(f)["project"]
+          name = project["name"]
+          version = project["version"]
+          base = os.environ["PYPI_SERVER_URL"].rstrip("/")
+          index_url = f"{base}/simple/{name}/"
+          already = False
+          try:
+              with urllib.request.urlopen(index_url, timeout=10) as resp:
+                  body = resp.read().decode("utf-8", errors="ignore")
+              needle = f"{name.replace('-', '_')}-{version}-"
+              already = needle in body or f"{name}-{version}.tar.gz" in body
+          except urllib.error.HTTPError as exc:
+              if exc.code != 404:
+                  raise
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"version={version}\n")
+              out.write(f"should_publish={'false' if already else 'true'}\n")
+          print(f"{name} {version}: already_published={already}")
+          PY
+
+      - name: Test before publish
+        if: steps.check.outputs.should_publish == 'true'
+        run: |
+          uv sync --extra fastapi --group dev
+          uv run ruff check .
+          uv run mypy src
+          uv run pytest tests/unit
+
+      - name: Build wheel and sdist
+        if: steps.check.outputs.should_publish == 'true'
+        run: uv build --out-dir dist
+
+      - name: Publish to PyPI index
+        if: steps.check.outputs.should_publish == 'true'
+        env:
+          UV_PUBLISH_URL: ${{ vars.PYPI_SERVER_URL }}
+          UV_PUBLISH_USERNAME: ${{ secrets.PYPI_USERNAME || 'homelab' }}
+          UV_PUBLISH_PASSWORD: ${{ secrets.PYPI_PASSWORD || 'homelab' }}
+        run: uv publish --publish-url "$UV_PUBLISH_URL" dist/*

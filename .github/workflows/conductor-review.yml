@@ -1,0 +1,25 @@
+name: Conductor Review
+
+# Thin caller of the shared conductor-review.yml (shadowsongs-hub/gh-actions-commons).
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr-number:
+        description: PR to re-review
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  review:
+    uses: shadowsongs-hub/gh-actions-commons/.github/workflows/conductor-review.yml@main
+    with:
+      conductor-url: ${{ vars.CONDUCTOR_URL }}
+      pr-number: ${{ inputs.pr-number }}
+    secrets:
+      CONDUCTOR_REVIEW_TOKEN: ${{ secrets.CONDUCTOR_REVIEW_TOKEN }}
+    permissions: {}
