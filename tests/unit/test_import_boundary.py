@@ -56,6 +56,14 @@ def test_the_core_modules_import_with_no_http_packages() -> None:
             "chat_engine.harnesses.claude_stream",
             "chat_engine.harnesses.agy",
             "chat_engine.harnesses.probers",
+            "chat_engine.service",
+            "chat_engine.service.turn_log",
+            "chat_engine.service.turns",
+            "chat_engine.service.messages",
+            "chat_engine.service.chat_service",
+            "chat_engine.service.queue",
+            "chat_engine.service.compact",
+            "chat_engine.service.conformance",
         ]
     )
 
@@ -86,6 +94,28 @@ def test_no_core_module_imports_conductor() -> None:
                 continue
             for name in names:
                 if name == "conductor" or name.startswith("conductor."):
+                    offenders.append(f"{path}: {name}")
+
+    assert offenders == []
+
+
+# TC2 (design D14): no module under src/chat_engine/service/ imports fastapi or starlette.
+def test_no_service_module_imports_an_http_package() -> None:
+    import ast
+
+    offenders: list[str] = []
+    service_dir = SRC.joinpath("chat_engine", "service")
+    for path in sorted(service_dir.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                names = [node.module] if node.module else []
+            else:
+                continue
+            for name in names:
+                if name.split(".")[0] in ("fastapi", "starlette"):
                     offenders.append(f"{path}: {name}")
 
     assert offenders == []
