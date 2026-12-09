@@ -108,16 +108,23 @@ Every other app key goes through one open field. In `chat_engine.events`:
 ```python
 @dataclass(frozen=True)
 class ToolEnrichment:
-    card: dict[str, str] | None = None      # ToolEvent.card
+    card: dict[str, str] | None = None  # ToolEvent.card
     input: dict[str, object] | None = None  # ToolEvent.input
     extra: dict[str, object] | None = None  # merged into the event's wire dict
 
+
 class ToolEventEnricher(Protocol):
-    def enrich_tool(self, name: str, tool_input: Mapping[str, object]) -> ToolEnrichment | None: ...
+    def enrich_tool(
+        self, name: str, tool_input: Mapping[str, object]
+    ) -> ToolEnrichment | None: ...
     def enrich_result(
-        self, name: str | None, tool_input: Mapping[str, object] | None,
-        result: Mapping[str, object], is_error: bool,
+        self,
+        name: str | None,
+        tool_input: Mapping[str, object] | None,
+        result: Mapping[str, object],
+        is_error: bool,
     ) -> dict[str, object] | None: ...
+
 
 NO_ENRICHMENT: ToolEventEnricher  # returns None from both methods
 ```

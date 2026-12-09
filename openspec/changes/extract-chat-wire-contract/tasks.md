@@ -39,14 +39,14 @@ Part 1 of 3 of HARN-3470. Source files are read from `shadowsongs-hub/agentic-co
 <!-- opsx:phase-summary:1:end -->
 
 
-- [ ] 1.1 Add `src/chat_engine/events.py`: copy the event types, `TurnUsage`,
+- [x] 1.1 Add `src/chat_engine/events.py`: copy the event types, `TurnUsage`,
       `ContextCategories`, `CeilingStop`, `ChatEvent` and `LineSplitter` from
       `conductor/chat/events.py`, with `ChatErrorCode` and `ErrorEvent.code` per design D3.
-- [ ] 1.2 Add the enricher hook to `src/chat_engine/events.py` per design D4:
+- [x] 1.2 Add the enricher hook to `src/chat_engine/events.py` per design D4:
       `ToolEnrichment`, `ToolEventEnricher`, `NO_ENRICHMENT`, the `extra` field on
       `ToolEvent` and `ToolResultEvent`, the removal of `idea_id` and `result_fields`, and
       the core-key collision check.
-- [ ] 1.3 Add `tests/unit/test_events.py`: port the behaviours of agentic-conductor's
+- [x] 1.3 Add `tests/unit/test_events.py`: port the behaviours of agentic-conductor's
       `tests/unit/test_chat_events.py`, and cover the D3 code check and the D4 `extra`
       merge and collision rules.
 <!-- opsx:tdd:1.3:begin -->
@@ -72,12 +72,12 @@ Part 1 of 3 of HARN-3470. Source files are read from `shadowsongs-hub/agentic-co
 <!-- opsx:phase-summary:2:end -->
 
 
-- [ ] 2.1 Add `src/chat_engine/contract.py` per design D5 and D6: `project()` with the
+- [x] 2.1 Add `src/chat_engine/contract.py` per design D5 and D6: `project()` with the
       `code_map` argument, `error_body()` and `CONTRACT_ERROR_CODES`. No FastAPI import.
-- [ ] 2.2 Add `src/chat_engine/attachments.py` per design D6: the limits, `ChatAttachment`,
+- [x] 2.2 Add `src/chat_engine/attachments.py` per design D6: the limits, `ChatAttachment`,
       `AttachmentRefused`, `attachment_matches_type()` and `check_attachments()`. No
       FastAPI or `python_multipart` import.
-- [ ] 2.3 Add `tests/unit/test_contract.py` and `tests/unit/test_attachments.py`: port the
+- [x] 2.3 Add `tests/unit/test_contract.py` and `tests/unit/test_attachments.py`: port the
       behaviours of agentic-conductor's `test_chat_contract.py` and the non-HTTP parts of
       `test_chat_attachments.py`, adapted to D5 and D6.
 <!-- opsx:tdd:2.3:begin -->
@@ -105,11 +105,11 @@ Part 1 of 3 of HARN-3470. Source files are read from `shadowsongs-hub/agentic-co
 <!-- opsx:phase-summary:3:end -->
 
 
-- [ ] 3.1 Add `src/chat_engine/fastapi/__init__.py` and
+- [x] 3.1 Add `src/chat_engine/fastapi/__init__.py` and
       `src/chat_engine/fastapi/attachments.py` per design D6: `error_response()`,
       `read_multipart()` and `read_send_body()`. The multipart collector applies the core
       rules from `chat_engine.attachments`.
-- [ ] 3.2 Add `tests/unit/test_fastapi_attachments.py`: port the HTTP parts of
+- [x] 3.2 Add `tests/unit/test_fastapi_attachments.py`: port the HTTP parts of
       agentic-conductor's `test_chat_attachments.py`, driven through a FastAPI test app.
 <!-- opsx:tdd:3.2:begin -->
   - **Input**: uv run pytest tests/unit/test_fastapi_attachments.py -q
@@ -133,7 +133,7 @@ Part 1 of 3 of HARN-3470. Source files are read from `shadowsongs-hub/agentic-co
 <!-- opsx:phase-summary:4:end -->
 
 
-- [ ] 4.1 Add `tests/unit/test_import_boundary.py` per design D7: a subprocess that blocks
+- [x] 4.1 Add `tests/unit/test_import_boundary.py` per design D7: a subprocess that blocks
       `fastapi` and `python_multipart` imports, then imports `chat_engine.events`,
       `chat_engine.contract` and `chat_engine.attachments`.
 <!-- opsx:tdd:4.1:begin -->
@@ -144,16 +144,16 @@ Part 1 of 3 of HARN-3470. Source files are read from `shadowsongs-hub/agentic-co
     - TC1: subprocess with a meta-path finder that raises ImportError for fastapi, starlette and python_multipart, importing chat_engine, chat_engine.events, chat_engine.contract, chat_engine.attachments → exit 0
     - TC2: the same subprocess importing chat_engine.fastapi → non-zero exit with ImportError (proves the blocker works)
 <!-- opsx:tdd:4.1:end -->
-- [ ] 4.2 Extend the "Verify core imports without FastAPI" step in `.github/workflows/ci.yml`
+- [x] 4.2 Extend the "Verify core imports without FastAPI" step in `.github/workflows/ci.yml`
       to import `chat_engine.events`, `chat_engine.contract` and `chat_engine.attachments`.
 <!-- opsx:tdd:4.2:begin -->
   - **Input**: uv run --no-extra fastapi --no-dev python -c "import chat_engine, chat_engine.events, chat_engine.contract, chat_engine.attachments"
   - **Expected Output**: Exit 0, no ImportError
   - **Validation**: The CI check job passes on the PR
 <!-- opsx:tdd:4.2:end -->
-- [ ] 4.3 Add a "Layer 1 API" section to `README.md` naming the public names of the four
+- [x] 4.3 Add a "Layer 1 API" section to `README.md` naming the public names of the four
       modules and the enricher hook. Mark Layers 2 and 3 as not yet released.
-- [ ] 4.4 Run `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src`,
+- [x] 4.4 Run `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src`,
       `uv run pytest tests/unit`, and the no-FastAPI import command from `ci.yml`. Run
       `git grep -nE "conductor|sqlalchemy|192\.168\.|\.local\b" -- src tests` and confirm no
       hit names a Conductor import, an ORM or an internal host.
