@@ -120,18 +120,27 @@ re-exports of `mount_chat_turns`, `mount_contract_routes` and `mount_queue_route
 class TurnOpenError(Exception):  # the runner refused the turn (was HostdCommandError)
     def __init__(self, code: str, message: str) -> None: ...
 
-class TurnStreamLost(Exception):  # the stream dropped; the service tries attach (was HostdUnavailableError)
+
+class TurnStreamLost(
+    Exception
+):  # the stream dropped; the service tries attach (was HostdUnavailableError)
     ...
+
 
 class TurnSource(Protocol):
     @property
     def closed(self) -> bool: ...
-    async def next(self) -> dict[str, object] | None: ...  # None: stream ended or closed
+    async def next(
+        self,
+    ) -> dict[str, object] | None: ...  # None: stream ended or closed
     def close(self) -> None: ...  # idempotent, safe from any thread
     def decide(self, action_id: str, decision: str) -> None: ...
 
+
 class TurnRunner(Protocol):
-    async def open(self, request: PreparedTurn) -> TurnSource: ...  # may raise TurnOpenError / TurnStreamLost
+    async def open(
+        self, request: PreparedTurn
+    ) -> TurnSource: ...  # may raise TurnOpenError / TurnStreamLost
     async def attach(
         self, request: PreparedTurn, after: int
     ) -> tuple[TurnSource, dict[str, object]] | None: ...
@@ -170,7 +179,9 @@ class PreparedTurn:
     attachments: tuple[ChatAttachment, ...] = ()
     attachment_set: str | None = None
     context: object | None = None  # app data, handed back in EndedTurn
-    runner_options: object | None = None  # opaque to the service; the app's runner reads it
+    runner_options: object | None = (
+        None  # opaque to the service; the app's runner reads it
+    )
 ```
 
 Dropped: `identifier` (Conductor puts its hostd identifier in `runner_options`), `role`,
@@ -210,7 +221,8 @@ class ChatService:
         lost_message: str = LOST_MESSAGE,
         clock: Callable[[], float] = time.monotonic,
         queue: ChatQueue | None = None,
-        flush_options: Callable[[str, list[QueuedMessage]], object | None] | None = None,
+        flush_options: Callable[[str, list[QueuedMessage]], object | None]
+        | None = None,
         turn_fence: Callable[[], TurnRefused | None] | None = None,
         idle: IdleCompactor | None = None,
     ) -> None: ...
