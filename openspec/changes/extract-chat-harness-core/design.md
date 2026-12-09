@@ -121,20 +121,30 @@ about 500 lines (the parse and the transcript reader are about 600 lines in `cha
 @dataclass(frozen=True)
 class ChatTurnSpec:
     model: str
-    session_id: str | None              # resume this session; None starts a new one
+    session_id: str | None  # resume this session; None starts a new one
     workspace: Path
     effort: str | None = None
     compact: bool = False
-    images: bool = False                # the send has attachments
-    system_prompt: str | None = None    # appended to the harness's own prompt
-    mcp_config: Mapping[str, object] | None = None   # an {"mcpServers": {...}} document
-    allowed_tools: tuple[str, ...] | None = None     # None: harness default; (): no built-in tools
-    strict_mcp: bool = True             # only the servers in mcp_config
-    add_dirs: tuple[Path, ...] = ()     # extra readable directories
-    extra_args: tuple[str, ...] = ()    # app flags appended last (claude-code: before --mcp-config)
-    pre_tool_command: str | None = None # agy: the PreToolUse hook command (an app's guard)
-    secrets: Mapping[str, str] = {}     # merged into the child env before the driver's rules
-    harness_env: Mapping[str, str] = {} # merged after the driver's rules (app-trusted switches)
+    images: bool = False  # the send has attachments
+    system_prompt: str | None = None  # appended to the harness's own prompt
+    mcp_config: Mapping[str, object] | None = None  # an {"mcpServers": {...}} document
+    allowed_tools: tuple[str, ...] | None = (
+        None  # None: harness default; (): no built-in tools
+    )
+    strict_mcp: bool = True  # only the servers in mcp_config
+    add_dirs: tuple[Path, ...] = ()  # extra readable directories
+    extra_args: tuple[
+        str, ...
+    ] = ()  # app flags appended last (claude-code: before --mcp-config)
+    pre_tool_command: str | None = (
+        None  # agy: the PreToolUse hook command (an app's guard)
+    )
+    secrets: Mapping[
+        str, str
+    ] = {}  # merged into the child env before the driver's rules
+    harness_env: Mapping[
+        str, str
+    ] = {}  # merged after the driver's rules (app-trusted switches)
 ```
 
 `workspace` becomes required: every built-in driver needs it, and a missing one was a
@@ -155,18 +165,26 @@ merge points stay separate.
 
 ```python
 class ChatHarness(Protocol):
-    name: str                      # registry id, e.g. "claude-code"
-    label: str                     # process name in error text
+    name: str  # registry id, e.g. "claude-code"
+    label: str  # process name in error text
     cache_profile: HarnessCacheProfile | None
-    def argv(self, turn: ChatTurnSpec) -> list[str]: ...        # may raise HarnessRefusal
-    def stdin(self, turn: ChatTurnSpec, message: str, images: Sequence[StoredImage]) -> bytes: ...
+
+    def argv(self, turn: ChatTurnSpec) -> list[str]: ...  # may raise HarnessRefusal
+    def stdin(
+        self, turn: ChatTurnSpec, message: str, images: Sequence[StoredImage]
+    ) -> bytes: ...
     def env(self, turn: ChatTurnSpec, env: dict[str, str]) -> dict[str, str]: ...
-    def parse(self, workspace: Path, enricher: ToolEventEnricher) -> ChatStreamParser: ...
+    def parse(
+        self, workspace: Path, enricher: ToolEventEnricher
+    ) -> ChatStreamParser: ...
     def verify(self, value: Mapping[str, Any]) -> InitVerdict: ...
     def session_missing(self, stderr: str) -> bool: ...
-    def transcript(self, workspace: Path, session_id: str, enricher: ToolEventEnricher) -> dict[str, Any]: ...
-    async def context_categories(self, turn: ChatTurnSpec, argv: Sequence[str],
-                                 session_id: str, workspace: Path) -> ContextCategories | None: ...
+    def transcript(
+        self, workspace: Path, session_id: str, enricher: ToolEventEnricher
+    ) -> dict[str, Any]: ...
+    async def context_categories(
+        self, turn: ChatTurnSpec, argv: Sequence[str], session_id: str, workspace: Path
+    ) -> ContextCategories | None: ...
 ```
 
 Optional members, read with `getattr` as the source does: `failure(value) ->
@@ -303,6 +321,7 @@ class TurnCeilings:
     model_calls: int | None = None
     context_tokens: int | None = None
 
+
 @dataclass(frozen=True)
 class TurnRequest:
     spec: ChatTurnSpec
@@ -311,28 +330,45 @@ class TurnRequest:
     kill_grace_s: float = 5.0
     attachments: Sequence[ChatAttachment] = ()
     ceilings: TurnCeilings | None = None
-    surface: SurfaceCheck | None = None     # checked at the init line
-    context_categories: bool = False        # probe the context breakdown at done
+    surface: SurfaceCheck | None = None  # checked at the init line
+    context_categories: bool = False  # probe the context breakdown at done
 
-class TurnStartRefused(Exception):          # raised by on_started; code goes on the error event
+
+class TurnStartRefused(Exception):  # raised by on_started; code goes on the error event
     def __init__(self, code: str, message: str) -> None: ...
 
+
 class LocalTurnRunner:
-    def __init__(self, *, enricher: ToolEventEnricher = NO_ENRICHMENT,
-                 relays: ChatRelays | None = None,
-                 strip_env_prefixes: tuple[str, ...] = (),
-                 turn_dir_name: str = ".chat-engine-turn",
-                 attachment_dir_name: str = ".chat-engine-attachments",
-                 spawn: SpawnFn | None = None,
-                 signal_group: SignalGroupFn | None = None) -> None: ...
-    def run(self, harness: ChatHarness, request: TurnRequest, *,
-            abort: asyncio.Event | None = None,
-            on_started: Callable[[TurnState], Awaitable[None]] | None = None,
-            on_ended: Callable[[int, str], None] | None = None) -> AsyncGenerator[ChatEvent, None]: ...
-    def attach(self, harness: ChatHarness, workspace: Path, *, after: int,
-               surface: SurfaceCheck | None = None,
-               abort: asyncio.Event | None = None) -> AsyncGenerator[ChatEvent, None]: ...
-    def has_turn(self, workspace: Path) -> bool: ...   # a readable turn.json exists
+    def __init__(
+        self,
+        *,
+        enricher: ToolEventEnricher = NO_ENRICHMENT,
+        relays: ChatRelays | None = None,
+        strip_env_prefixes: tuple[str, ...] = (),
+        turn_dir_name: str = ".chat-engine-turn",
+        attachment_dir_name: str = ".chat-engine-attachments",
+        spawn: SpawnFn | None = None,
+        signal_group: SignalGroupFn | None = None,
+    ) -> None: ...
+    def run(
+        self,
+        harness: ChatHarness,
+        request: TurnRequest,
+        *,
+        abort: asyncio.Event | None = None,
+        on_started: Callable[[TurnState], Awaitable[None]] | None = None,
+        on_ended: Callable[[int, str], None] | None = None,
+    ) -> AsyncGenerator[ChatEvent, None]: ...
+    def attach(
+        self,
+        harness: ChatHarness,
+        workspace: Path,
+        *,
+        after: int,
+        surface: SurfaceCheck | None = None,
+        abort: asyncio.Event | None = None,
+    ) -> AsyncGenerator[ChatEvent, None]: ...
+    def has_turn(self, workspace: Path) -> bool: ...  # a readable turn.json exists
 ```
 
 `run()` follows `run_chat_turn`, without the role hooks: check the attachments

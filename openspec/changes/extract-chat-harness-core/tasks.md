@@ -39,17 +39,17 @@ release-please PR (design R5).
 <!-- opsx:phase-summary:1:end -->
 
 
-- [ ] 1.1 Add `src/chat_engine/harnesses/base.py`: the `ChatHarness` protocol and the
+- [x] 1.1 Add `src/chat_engine/harnesses/base.py`: the `ChatHarness` protocol and the
       neutral types per design D2 and D3 (`ChatTurnSpec`, `HarnessCacheProfile`,
       `CallCacheUse`, `cache_miss`, `InitVerdict`, `HarnessRefusal`, `FailureKind`,
       `DriverFailure`, `CallBoundary`, `ChatStreamParser`, `SurfaceCheck`, `StoredImage`,
       `HarnessModel`, `ProbeOutcome`, `HarnessProber`, `ProbeRunner`, `QuotaUsage`,
       `EFFORT_LEVELS`, `driver_failure`), copied from `chatengine/harness.py` with no
       launch, guard or coding-harness code.
-- [ ] 1.2 Add `src/chat_engine/harnesses/registry.py` and `harnesses/__init__.py` per design
+- [x] 1.2 Add `src/chat_engine/harnesses/registry.py` and `harnesses/__init__.py` per design
       D4: `register_chat_harness`, `chat_harness`, `find_chat_harness`,
       `chat_harness_names`, `UnknownChatHarness`, and the lazy built-in load.
-- [ ] 1.3 Add `tests/unit/test_harness_base.py`: the cache profile and `cache_miss` rules,
+- [x] 1.3 Add `tests/unit/test_harness_base.py`: the cache profile and `cache_miss` rules,
       the registry rules, and the lazy built-in load.
 <!-- opsx:tdd:1.3:begin -->
   - **Input**: uv run pytest tests/unit/test_harness_base.py -q
@@ -74,17 +74,17 @@ release-please PR (design R5).
 <!-- opsx:phase-summary:2:end -->
 
 
-- [ ] 2.1 Add `src/chat_engine/harnesses/pricing.py`: copy `TurnCostMeter`, `call_cost` and
+- [x] 2.1 Add `src/chat_engine/harnesses/pricing.py`: copy `TurnCostMeter`, `call_cost` and
       `PRICES` from `chatengine/chat_pricing.py` (design D11).
-- [ ] 2.2 Add `src/chat_engine/harnesses/claude_stream.py`: `ClaudeStreamParser`,
+- [x] 2.2 Add `src/chat_engine/harnesses/claude_stream.py`: `ClaudeStreamParser`,
       `parse_stream_value`, `context_window`, `tool_path`, `init_surface` and the transcript
       reader (`read_transcript`, `parse_transcript`, `project_slug`), copied from
       `chatengine/chat.py` and `claude_code.py` and changed per design D5 (enricher in place
       of the Conductor extractors).
-- [ ] 2.3 Add `src/chat_engine/harnesses/claude_code.py`: `ClaudeCodeHarness` with the argv
+- [x] 2.3 Add `src/chat_engine/harnesses/claude_code.py`: `ClaudeCodeHarness` with the argv
       of design D6, `stdin`, `env`, `verify`, `session_missing`, `failure`, `transcript`,
       `context_categories` and the context probe, registered under `claude-code`.
-- [ ] 2.4 Add `tests/unit/test_claude_stream.py`: the parser's events on fixture lines, the
+- [x] 2.4 Add `tests/unit/test_claude_stream.py`: the parser's events on fixture lines, the
       enricher wiring, the cost meter and the transcript reader.
 <!-- opsx:tdd:2.4:begin -->
   - **Input**: uv run pytest tests/unit/test_claude_stream.py -q
@@ -100,7 +100,7 @@ release-please PR (design R5).
     - TC7: read_transcript(workspace, non-UUID id) → status invalid; a missing file → missing; a fixture JSONL under CLAUDE_CONFIG_DIR/projects/<slug>/ → found, with sidechain and meta lines skipped, a tool part without a result marked failed, and card and input from the enricher
     - TC8: project_slug of a path with non-ASCII and astral characters, and of a path over 200 characters → the source's slug, and the cut slug with its base36 Java hash suffix
 <!-- opsx:tdd:2.4:end -->
-- [ ] 2.5 Add `tests/unit/test_claude_code.py`: the argv table, stdin, env rules, failure
+- [x] 2.5 Add `tests/unit/test_claude_code.py`: the argv table, stdin, env rules, failure
       mapping and the context probe answer parse.
 <!-- opsx:tdd:2.5:begin -->
   - **Input**: uv run pytest tests/unit/test_claude_code.py -q
@@ -126,15 +126,15 @@ release-please PR (design R5).
 <!-- opsx:phase-summary:3:end -->
 
 
-- [ ] 3.1 Add `src/chat_engine/harnesses/agy_marker.py`: copy
+- [x] 3.1 Add `src/chat_engine/harnesses/agy_marker.py`: copy
       `conductor/hostd/session_marker.py` (stdlib only, runs as `python -I -m`).
-- [ ] 3.2 Add `src/chat_engine/harnesses/agy_usage.py`: copy `chatengine/agy_usage.py`, with
+- [x] 3.2 Add `src/chat_engine/harnesses/agy_usage.py`: copy `chatengine/agy_usage.py`, with
       `EFFORT_LEVELS` from `harnesses/base.py` (design D12).
-- [ ] 3.3 Add `src/chat_engine/harnesses/agy.py`: `AgyHarness` and `AgyChatParser` per
+- [x] 3.3 Add `src/chat_engine/harnesses/agy.py`: `AgyHarness` and `AgyChatParser` per
       design D7 (argv, `.agents/` files with an injectable git reader, hooks document with
       `AGY_HOOK_NAME`, stdin with `system_prompt` on a fresh conversation, `surface_for`,
       `session_missing`), registered under `agy`, with the enricher per design D5.
-- [ ] 3.4 Add `tests/unit/test_agy.py`: argv, the `.agents/` refusals and files, stdin,
+- [x] 3.4 Add `tests/unit/test_agy.py`: argv, the `.agents/` refusals and files, stdin,
       the parser's events and surface verdicts, and the marker module.
 <!-- opsx:tdd:3.4:begin -->
   - **Input**: uv run pytest tests/unit/test_agy.py -q
@@ -150,7 +150,7 @@ release-please PR (design R5).
     - TC7: python -I -m chat_engine.harnesses.agy_marker <file> with valid hook JSON on stdin → prints {} and appends one line; with bad JSON or no argument → prints {}, exits 0, writes nothing
     - TC8: session_missing(stderr 'conversation "x" not found') → True; transcript → status missing
 <!-- opsx:tdd:3.4:end -->
-- [ ] 3.5 Add `tests/unit/test_agy_usage.py`: the `agy usage` parse and the quota state.
+- [x] 3.5 Add `tests/unit/test_agy_usage.py`: the `agy usage` parse and the quota state.
 <!-- opsx:tdd:3.5:begin -->
   - **Input**: uv run pytest tests/unit/test_agy_usage.py -q
   - **Expected Output**: All tests pass, exit 0
@@ -171,10 +171,10 @@ release-please PR (design R5).
 <!-- opsx:phase-summary:4:end -->
 
 
-- [ ] 4.1 Add `src/chat_engine/harnesses/probers.py`: copy `ClaudeProber`, `OpencodeProber`,
+- [x] 4.1 Add `src/chat_engine/harnesses/probers.py`: copy `ClaudeProber`, `OpencodeProber`,
       `AgyProber`, `agy_model_ids`, `parse_api_models` and `agy_quota_usage` from
       `chatengine/coding_harnesses.py` (design D12).
-- [ ] 4.2 Add `tests/unit/test_probers.py`: login and model results for each prober with a
+- [x] 4.2 Add `tests/unit/test_probers.py`: login and model results for each prober with a
       fake `ProbeRunner`.
 <!-- opsx:tdd:4.2:begin -->
   - **Input**: uv run pytest tests/unit/test_probers.py -q
@@ -195,19 +195,19 @@ release-please PR (design R5).
 <!-- opsx:phase-summary:5:end -->
 
 
-- [ ] 5.1 Add `src/chat_engine/runner/process.py`: the child env order of design D10, the
+- [x] 5.1 Add `src/chat_engine/runner/process.py`: the child env order of design D10, the
       `sh -c` wrapper, the spawn and the process-group signals.
-- [ ] 5.2 Add `src/chat_engine/runner/relay.py`: `TurnState`, the turn directory files of
+- [x] 5.2 Add `src/chat_engine/runner/relay.py`: `TurnState`, the turn directory files of
       design D8, `turn_ended`, `ChatRelays`, the per-turn consumer and the relay loop with
       the terminal precedence of design D9.
-- [ ] 5.3 Add `src/chat_engine/runner/metering.py`: `TurnCeilings`, the ceiling check and
+- [x] 5.3 Add `src/chat_engine/runner/metering.py`: `TurnCeilings`, the ceiling check and
       the context-categories fill (design D11).
-- [ ] 5.4 Add `src/chat_engine/runner/local.py` and `runner/__init__.py`: `TurnRequest`,
+- [x] 5.4 Add `src/chat_engine/runner/local.py` and `runner/__init__.py`: `TurnRequest`,
       `TurnStartRefused` and `LocalTurnRunner` with `run`, `attach` and `has_turn` per
       design D9.
-- [ ] 5.5 Add `tests/unit/conftest.py` with the fake CLI and its test-only driver (design
+- [x] 5.5 Add `tests/unit/conftest.py` with the fake CLI and its test-only driver (design
       D13).
-- [ ] 5.6 Add `tests/unit/test_runner_relay.py`: the turn files, `turn.json` read and write,
+- [x] 5.6 Add `tests/unit/test_runner_relay.py`: the turn files, `turn.json` read and write,
       and `turn_ended`.
 <!-- opsx:tdd:5.6:begin -->
   - **Input**: uv run pytest tests/unit/test_runner_relay.py -q
@@ -218,7 +218,7 @@ release-please PR (design R5).
     - TC2: write_turn_state then read_turn_state → an equal TurnState; a missing file, bad JSON, no pgid, an unknown key, or an unknown stopping value → None
     - TC3: turn_ended with an exit file → True; no exit file and a dead pgid → True; no exit file and a live group → False
 <!-- opsx:tdd:5.6:end -->
-- [ ] 5.7 Add `tests/unit/test_runner_local.py`: a full turn, refusals, timeout, abort,
+- [x] 5.7 Add `tests/unit/test_runner_local.py`: a full turn, refusals, timeout, abort,
       SIGKILL after grace, `session_not_found`, the surface check, shutdown and re-attach,
       attachments and the child env.
 <!-- opsx:tdd:5.7:begin -->
@@ -237,7 +237,7 @@ release-please PR (design R5).
     - TC9: run() with two valid attachments → files at <attachment_dir>/<set>/<1|2>.<ext> and the driver's stdin names them; an attachment that fails check_attachments → AttachmentRefused before any spawn
     - TC10: child env with strip_env_prefixes=('APP__',), secrets and harness_env → no APP__ key, the secret present, a harness_env value overriding the driver's rule, TMPDIR and CLAUDE_CODE_TMPDIR equal to the turn's tmp dir
 <!-- opsx:tdd:5.7:end -->
-- [ ] 5.8 Add `tests/unit/test_runner_metering.py`: the ceiling stop and the context fill.
+- [x] 5.8 Add `tests/unit/test_runner_metering.py`: the ceiling stop and the context fill.
 <!-- opsx:tdd:5.8:begin -->
   - **Input**: uv run pytest tests/unit/test_runner_metering.py -q
   - **Expected Output**: All tests pass, exit 0
@@ -258,7 +258,7 @@ release-please PR (design R5).
 <!-- opsx:phase-summary:6:end -->
 
 
-- [ ] 6.1 Extend `tests/unit/test_import_boundary.py` per design D14: the new modules import
+- [x] 6.1 Extend `tests/unit/test_import_boundary.py` per design D14: the new modules import
       with the HTTP packages blocked, and no module under `src/chat_engine/` imports
       `conductor`.
 <!-- opsx:tdd:6.1:begin -->
@@ -269,7 +269,7 @@ release-please PR (design R5).
     - TC1: chat_engine.harnesses, chat_engine.runner and the claude_code, claude_stream, agy and probers modules import in a subprocess with fastapi, starlette and python_multipart blocked → exit 0
     - TC2: an AST walk of every .py file under src/chat_engine/ → no Import or ImportFrom whose top-level module is conductor
 <!-- opsx:tdd:6.1:end -->
-- [ ] 6.2 Extend the CI step "Verify core imports without FastAPI" in
+- [x] 6.2 Extend the CI step "Verify core imports without FastAPI" in
       `.github/workflows/ci.yml` with `chat_engine.harnesses`, `chat_engine.runner` and the
       four driver modules (design D14).
 <!-- opsx:tdd:6.2:begin -->
@@ -277,7 +277,7 @@ release-please PR (design R5).
   - **Expected Output**: Exit 0 with no ImportError
   - **Validation**: The CI job's step passes on the PR
 <!-- opsx:tdd:6.2:end -->
-- [ ] 6.3 Update `README.md`: a "Layer 2 API" section naming the public types, the neutral
+- [x] 6.3 Update `README.md`: a "Layer 2 API" section naming the public types, the neutral
       `ChatTurnSpec` fields, the enricher, `LocalTurnRunner`, and the POSIX-only note
       (design R4). Keep "not yet released".
 <!-- opsx:tdd:6.3:begin -->
@@ -285,7 +285,7 @@ release-please PR (design R5).
   - **Expected Output**: One heading line printed
   - **Validation**: The section names ChatTurnSpec, ToolEventEnricher, LocalTurnRunner and the POSIX-only note
 <!-- opsx:tdd:6.3:end -->
-- [ ] 6.4 Run the AGENTS.md checks (`ruff check`, `ruff format --check`, `mypy src`,
+- [x] 6.4 Run the AGENTS.md checks (`ruff check`, `ruff format --check`, `mypy src`,
       `pytest tests/unit`) and the CI import step, and state in the PR the count of changed
       files (at most 40, design D15).
 <!-- opsx:tdd:6.4:begin -->

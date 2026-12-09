@@ -1,0 +1,187 @@
+"""The host-side login and model probes (design D12).
+
+A probe runs local commands only: no model is called, and no command output is kept except the
+login flag and the model list.
+"""
+
+import json
+
+from chat_engine.harnesses.agy_usage import (
+    agy_quota_state,
+    split_agy_effort,
+)
+from chat_engine.harnesses.base import (
+    EFFORT_LEVELS,
+    HarnessModel,
+    ProbeOutcome,
+    ProbeRunner,
+    QuotaUsage,
+)
+
+#: The claude-code models the console offers: the fallback when a probe has no models.
+CLAUDE_MODELS: tuple[str, ...] = ("opus", "sonnet", "haiku")
+
+#: The provider opencode reads its models from: the OpenCode Go subscription.
+GO_PROVIDER = "opencode-go"
+
+#: The text agy prints when no account is signed in, lower-cased for the match.
+_AGY_SIGN_IN = "sign in"
+
+
+class ClaudeProber:
+    """``claude auth status --json``. Only the ``loggedIn`` flag is read."""
+
+    def login(self, binary: str, run: ProbeRunner) -> ProbeOutcome:
+        completed = run([binary, "auth", "status", "--json"])
+        if completed is None:
+            return ProbeOutcome("unknown", "probe_failed", "login check did not finish")
+        if completed.returncode != 0:
+            return ProbeOutcome(
+                "unknown", "probe_failed", f"exit status {completed.returncode}"
+            )
+        try:
+            payload = json.loads(completed.stdout)
+        except ValueError:
+            return ProbeOutcome("unknown", "probe_failed", "login output is not JSON")
+        logged_in = payload.get("loggedIn") if isinstance(payload, dict) else None
+        if logged_in is True:
+            return ProbeOutcome("logged_in", "pass")
+        if logged_in is False:
+            return ProbeOutcome("logged_out", "not_logged_in", "not logged in")
+        return ProbeOutcome("unknown", "probe_failed", "login output has no loggedIn")
+
+    def models(self, binary: str, run: ProbeRunner) -> tuple[HarnessModel, ...]:
+        """The fixed table: no CLI call."""
+        return tuple(
+            HarnessModel(id=model, efforts=tuple(EFFORT_LEVELS))
+            for model in CLAUDE_MODELS
+        )
+
+
+class OpencodeProber:
+    """opencode 2 on OpenCode Go. Lists models locally, no model call.
+
+    The login check uses ``opencode models --standalone``; a Go model in that list means the
+    subscription is connected. The model read uses ``opencode api GET /api/model``.
+    """
+
+    def login(self, binary: str, run: ProbeRunner) -> ProbeOutcome:
+        completed = run([binary, "models", "--standalone"])
+        if completed is None:
+            return ProbeOutcome("unknown", "probe_failed", "login check did not finish")
+        if completed.returncode != 0:
+            return ProbeOutcome(
+                "unknown", "probe_failed", f"exit status {completed.returncode}"
+            )
+        prefix = f"{GO_PROVIDER}/"
+        if any(line.startswith(prefix) for line in completed.stdout.splitlines()):
+            return ProbeOutcome("logged_in", "pass")
+        return ProbeOutcome(
+            "logged_out", "not_logged_in", "OpenCode Go is not connected"
+        )
+
+    def models(self, binary: str, run: ProbeRunner) -> tuple[HarnessModel, ...] | None:
+        completed = run([binary, "api", "GET", "/api/model"])
+        if completed is None or completed.returncode != 0:
+            return None
+        return parse_api_models(completed.stdout) or None
+
+
+class AgyProber:
+    """``agy models``: the model list, which needs a sign-in and no model call."""
+
+    def login(self, binary: str, run: ProbeRunner) -> ProbeOutcome:
+        completed = run([binary, "models"])
+        if completed is None:
+            return ProbeOutcome("unknown", "probe_failed", "login check did not finish")
+        if completed.returncode == 0:
+            if agy_model_ids(completed.stdout):
+                return ProbeOutcome("logged_in", "pass")
+            return ProbeOutcome("unknown", "probe_failed", "no models listed")
+        if _AGY_SIGN_IN in (completed.stdout + completed.stderr).lower():
+            return ProbeOutcome("logged_out", "not_logged_in", "not signed in to agy")
+        return ProbeOutcome(
+            "unknown", "probe_failed", f"exit status {completed.returncode}"
+        )
+
+    def models(self, binary: str, run: ProbeRunner) -> tuple[HarnessModel, ...] | None:
+        completed = run([binary, "models"])
+        if completed is None or completed.returncode != 0:
+            return None
+        return _agy_models(completed.stdout) or None
+
+
+def agy_quota_usage(model: str) -> QuotaUsage | None:
+    """The usage of a model's agy quota family, or None when ``agy usage`` gives no answer."""
+    state = agy_quota_state(model)
+    if state is None:
+        return None
+    window = state.window or state.bucket or "quota"
+    return QuotaUsage(
+        exhausted=state.exhausted,
+        resets_at=state.resets_at,
+        detail=f"{state.group} {window} 0% left",
+    )
+
+
+def agy_model_ids(text: str) -> tuple[str, ...]:
+    """The ids of the ``<id>\\t<label>`` lines of ``agy models``, in order.
+
+    The "Fetching…" line has no tab and is skipped.
+    """
+    ids: list[str] = []
+    for line in text.splitlines():
+        if "\t" not in line:
+            continue
+        model_id = line.split("\t", 1)[0].strip()
+        if model_id:
+            ids.append(model_id)
+    return tuple(ids)
+
+
+def _agy_models(text: str) -> tuple[HarnessModel, ...]:
+    """The models of ``agy models``, one per base model, in the order agy lists them.
+
+    The ``<base>-<effort>`` ids of one base become that base with those efforts, in the order of
+    ``EFFORT_LEVELS``. An id with no effort suffix, such as an Orchestrator model, takes no effort.
+    """
+    bases: dict[str, list[str]] = {}
+    for model_id in agy_model_ids(text):
+        base, effort = split_agy_effort(model_id)
+        efforts = bases.setdefault(base, [])
+        if effort is not None and effort not in efforts:
+            efforts.append(effort)
+    return tuple(
+        HarnessModel(id=base, efforts=tuple(sorted(efforts, key=EFFORT_LEVELS.index)))
+        for base, efforts in bases.items()
+    )
+
+
+def parse_api_models(text: str) -> tuple[HarnessModel, ...]:
+    """The OpenCode Go models in ``opencode api GET /api/model``, with their variants as efforts.
+
+    The id is ``opencode-go/<modelID>``, the form ``opencode run -m`` takes. A server that has not
+    loaded its catalog yet answers an empty list, which reads as no models.
+    """
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        return ()
+    rows = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(rows, list):
+        return ()
+    models: list[HarnessModel] = []
+    for row in rows:
+        if not isinstance(row, dict) or row.get("providerID") != GO_PROVIDER:
+            continue
+        model_id = row.get("modelID")
+        if not isinstance(model_id, str) or not model_id:
+            continue
+        variants = row.get("variants")
+        efforts = tuple(
+            v["id"]
+            for v in (variants if isinstance(variants, list) else [])
+            if isinstance(v, dict) and isinstance(v.get("id"), str)
+        )
+        models.append(HarnessModel(id=f"{GO_PROVIDER}/{model_id}", efforts=efforts))
+    return tuple(models)

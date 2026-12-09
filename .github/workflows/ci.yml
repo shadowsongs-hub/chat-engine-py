@@ -38,7 +38,7 @@ jobs:
 
       - name: Verify core imports without FastAPI
         run: |
-          uv run --no-extra fastapi --no-dev python -c "import chat_engine, chat_engine.events, chat_engine.contract, chat_engine.attachments; print(chat_engine.__version__)"
+          uv run --no-extra fastapi --no-dev python -c "import chat_engine, chat_engine.events, chat_engine.contract, chat_engine.attachments, chat_engine.harnesses, chat_engine.runner, chat_engine.harnesses.claude_code, chat_engine.harnesses.claude_stream, chat_engine.harnesses.agy, chat_engine.harnesses.probers; print(chat_engine.__version__)"
 
       - name: Build distribution
         run: uv build --out-dir dist
