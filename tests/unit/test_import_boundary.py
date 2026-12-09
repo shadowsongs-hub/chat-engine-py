@@ -42,7 +42,7 @@ def _run(import_names: list[str]) -> subprocess.CompletedProcess[str]:
     )
 
 
-# TC1: the four core modules import with fastapi, starlette and python_multipart blocked.
+# TC1: the core modules import with fastapi, starlette and python_multipart blocked.
 def test_the_core_modules_import_with_no_http_packages() -> None:
     result = _run(
         [
@@ -50,6 +50,12 @@ def test_the_core_modules_import_with_no_http_packages() -> None:
             "chat_engine.events",
             "chat_engine.contract",
             "chat_engine.attachments",
+            "chat_engine.harnesses",
+            "chat_engine.runner",
+            "chat_engine.harnesses.claude_code",
+            "chat_engine.harnesses.claude_stream",
+            "chat_engine.harnesses.agy",
+            "chat_engine.harnesses.probers",
         ]
     )
 
@@ -62,3 +68,24 @@ def test_the_http_package_needs_fastapi_and_fails_when_it_is_blocked() -> None:
 
     assert result.returncode != 0
     assert "blocked import: fastapi" in result.stderr
+
+
+# TC2: no module under src/chat_engine/ imports `conductor`, so the package stands alone.
+def test_no_core_module_imports_conductor() -> None:
+    import ast
+
+    offenders: list[str] = []
+    for path in sorted(SRC.joinpath("chat_engine").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                names = [node.module] if node.module else []
+            else:
+                continue
+            for name in names:
+                if name == "conductor" or name.startswith("conductor."):
+                    offenders.append(f"{path}: {name}")
+
+    assert offenders == []
