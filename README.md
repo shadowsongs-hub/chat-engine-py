@@ -16,16 +16,25 @@ vendor SDK or prescribing a database layer.
    Canonical Python `ChatEvent` models matching `@shadowsongs-hub/chat-contract`
    (OpenAPI 3.1), contract projection (`project()`), error bodies, `LineSplitter`, and
    multipart image attachment validation.
-2. **Harness execution core (`chat_engine.harnesses`, `chat_engine.runner`)** — *not yet released*:
+2. **Harness execution core (`chat_engine.harnesses`, `chat_engine.runner`):**
    Harness-neutral `ChatHarness` protocol, driver registry, built-in drivers
    (`claude-code`, `agy`, `opencode`), login/model probers, process-group supervision,
    detached file-backed turn relay (re-attach support), sandboxed MCP-only mode
    (`--tools "" --strict-mcp-config`), session resume, and token/context metering.
-3. **Turn service, queue & FastAPI routes (`chat_engine.service`, `chat_engine.fastapi` — optional `[fastapi]` extra)** — *not yet released*:
+3. **Turn service, queue & FastAPI routes (`chat_engine.service`, `chat_engine.fastapi` — optional `[fastapi]` extra):**
    `ChatTurns` / `TurnLog` multi-reader replay, per-lane serialization, `ChatService`,
    `mount_chat_turns` serving the 8 `@shadowsongs-hub/chat-contract` routes, `ChatQueue`
    protocol + `mount_queue_routes`, `TurnMessages`, manual/idle `/compact`,
    `LocalTurnRunner`, and built-in conformance mode verified by `chat-conformance`.
+
+## Install
+
+```bash
+pip install "chat-engine-py[fastapi]>=0.1.0" --index-url https://<your-package-index>/simple
+```
+
+The core layers import with no FastAPI installed; the `[fastapi]` extra adds the optional HTTP
+helpers and route mounts.
 
 ## Design Principles
 
@@ -39,8 +48,7 @@ vendor SDK or prescribing a database layer.
 
 ## Layer 1 API
 
-Layers 1 and 2 of the architecture above ship in later releases; only Layer 1 is released
-today. Layer 2 exists on `main` but is not yet released.
+All three layers of the architecture above ship in `0.1.0`.
 
 - **`chat_engine.events`** — the ten wire events (`MetaEvent`, `TextEvent`, `CompactEvent`,
   `ToolEvent`, `ToolResultEvent`, `DoneEvent`, `ErrorEvent`, `QueuedEvent`, `ActionEvent`,
@@ -64,7 +72,7 @@ today. Layer 2 exists on `main` but is not yet released.
 
 ## Layer 2 API
 
-Layer 2 exists on `main` and is not yet released. It imports with no FastAPI installed.
+Layer 2 imports with no FastAPI installed.
 
 - **`chat_engine.harnesses`** — the `ChatHarness` protocol, the driver registry
   (`register_chat_harness`, `chat_harness`, `find_chat_harness`, `chat_harness_names`,
@@ -92,7 +100,73 @@ Layer 2 exists on `main` and is not yet released. It imports with no FastAPI ins
 The Layer 2 runner is **POSIX only**: it uses `/bin/sh` and process groups (`os.killpg`). Every
 current consumer runs on Linux.
 
-README sections for the turn service are aspirational until Layer 3 is released.
+## Layer 3 API
+
+`chat_engine.service` is the turn service; it imports with no FastAPI, and no part of the package
+starts a background task. An app supplies a `ChatBackend` and a `TurnRunner`:
+
+- **`ChatService`** — the turn lifecycle of every chat of one backend: the lane queue, the open
+  and its one fresh retry on `session_not_found`, the relay into the turn log, stop, retry,
+  re-attach after a lost stream, action decisions, the queue flush, `compact()` and `held()`.
+  The contract handlers do in-memory work only; `prepare_turn` and the runner's open run in the
+  turn's background task (the 1 s rule).
+- **`ChatBackend`** — what an app implements: `lane(scope)`, `find_chat()`, `prepare_turn()` (with
+  a `compact` trigger keyword), `turn_ended()` and `session_lost()`. `TurnRefused` refuses a turn
+  with an app code. `EndedTurn` carries the stored facts, and `turn_state()` renders a turn as the
+  contract's `TurnState`.
+- **`PreparedTurn`** — the neutral request a runner opens: `workspace`, `model`, `effort`, `text`,
+  `message`, `session_id`, `fresh_retry`, `harness`, `compact`, `compact_trigger`, `attachments`,
+  `context` (handed back in `EndedTurn`) and an opaque `runner_options`.
+- **`TurnRunner` / `TurnSource`** — the async protocol: `open(request)` returns a source with
+  `next()`, `close()` and `decide()`; `attach(request, after)` picks a lost turn up again.
+  `TurnOpenError` is a refusal and `TurnStreamLost` a dropped stream. A blocking runner (a
+  subprocess or an HTTP client) wraps its own read in `asyncio.to_thread` inside `next()`.
+- **`mount_chat_turns(app, base_path, backend, runner, ...)`** — serves the eight contract routes
+  and returns the `ChatService`. `mount_contract_routes` serves them over an app-built service.
+  A `code_map` translates app error codes in every projected event.
+- **`ChatQueue`** (`InMemoryChatQueue` reference) and **`mount_queue_routes`** — the three queued
+  message routes. `newest_pick` and `join_queued` build a flush turn.
+- **`IdleCompactor`** — compact an idle chat before its prompt cache expires, driven by the
+  harness `HarnessCacheProfile`. The app calls `poll_once()` on its own timer; the package starts
+  no task. `IdleStore` (`InMemoryIdleStore` reference) persists the idle records.
+- **`ConformanceRunner`** — the five scripted scenarios (`conformance:reply`, `tool`, `slow`,
+  `action`, `fail`) for `chat-conformance`. It is **off unless an app passes it** to
+  `mount_chat_turns`: no environment variable, setting or route can enable it.
+
+`LocalTurnRunner` is not adapted here. An app writes the short adapter (R4) itself:
+
+```python
+import asyncio
+
+from chat_engine.runner import LocalTurnRunner
+from chat_engine.service import PreparedTurn, TurnSource
+
+
+class LocalSource:
+    def __init__(self, local: LocalTurnRunner, request: PreparedTurn) -> None:
+        self._local = local
+        self._request = request
+        self._queue: asyncio.Queue = asyncio.Queue()
+
+    async def next(self):
+        # Run LocalTurnRunner.run as a task feeding an asyncio.Queue; return its events.
+        ...
+
+    def close(self) -> None: ...
+    def decide(self, action_id: str, decision: str) -> None: ...
+
+
+class LocalRunnerAdapter:
+    def __init__(self, local: LocalTurnRunner) -> None:
+        self._local = local
+
+    async def open(self, request: PreparedTurn) -> TurnSource:
+        return LocalSource(self._local, request)
+
+    async def attach(self, request: PreparedTurn, after: int):
+        # LocalTurnRunner.attach re-adopts the running turn from its files.
+        ...
+```
 
 ## Development
 
