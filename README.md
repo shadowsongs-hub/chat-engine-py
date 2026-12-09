@@ -39,7 +39,8 @@ vendor SDK or prescribing a database layer.
 
 ## Layer 1 API
 
-Layers 1 and 2 of the architecture above ship in later releases; only Layer 1 exists today.
+Layers 1 and 2 of the architecture above ship in later releases; only Layer 1 is released
+today. Layer 2 exists on `main` but is not yet released.
 
 - **`chat_engine.events`** — the ten wire events (`MetaEvent`, `TextEvent`, `CompactEvent`,
   `ToolEvent`, `ToolResultEvent`, `DoneEvent`, `ErrorEvent`, `QueuedEvent`, `ActionEvent`,
@@ -61,8 +62,37 @@ Layers 1 and 2 of the architecture above ship in later releases; only Layer 1 ex
   `read_multipart()` and `read_send_body()`. The three core modules import with no FastAPI or
   `python-multipart` installed.
 
-README sections for the harness core and the turn service are aspirational until Layers 2
-and 3 are released.
+## Layer 2 API
+
+Layer 2 exists on `main` and is not yet released. It imports with no FastAPI installed.
+
+- **`chat_engine.harnesses`** — the `ChatHarness` protocol, the driver registry
+  (`register_chat_harness`, `chat_harness`, `find_chat_harness`, `chat_harness_names`,
+  `UnknownChatHarness`), and the neutral types `ChatTurnSpec`, `HarnessCacheProfile`,
+  `CallCacheUse`, `cache_miss`, `InitVerdict`, `HarnessRefusal`, `FailureKind`,
+  `DriverFailure`, `CallBoundary`, `ChatStreamParser`, `SurfaceCheck`, `StoredImage`,
+  `HarnessModel`, `ProbeOutcome`, `HarnessProber`, `QuotaUsage` and `EFFORT_LEVELS`.
+  `ChatTurnSpec` carries no app role or payload: `model`, `session_id`, `workspace`, `effort`,
+  `compact`, `images`, `system_prompt`, `mcp_config`, `allowed_tools`, `strict_mcp`,
+  `add_dirs`, `extra_args`, `pre_tool_command`, `secrets` and `harness_env`. The sandboxed
+  MCP-only mode is `allowed_tools=()`, `strict_mcp=True` and an `mcp_config`.
+- **Built-in drivers** — `chat_engine.harnesses.claude_code` (`ClaudeCodeHarness`,
+  `ClaudeStreamParser`, the context probe) and `chat_engine.harnesses.agy` (`AgyHarness`,
+  `AgyChatParser`, the `.agents/` files and the session marker). `chat_engine.harnesses.probers`
+  has `ClaudeProber`, `AgyProber` and `OpencodeProber`; `chat_engine.harnesses.agy_usage`
+  reads `agy usage`.
+- **`ToolEventEnricher`** — the same Layer 1 hook. The runner takes it once
+  (`LocalTurnRunner(enricher=...)`); both parsers call it for every tool event, and the
+  default is `NO_ENRICHMENT`.
+- **`chat_engine.runner`** — `LocalTurnRunner`, its `TurnRequest` and `TurnCeilings`, and the
+  file-backed `TurnState`/`ChatRelays` relay. `run()` starts one supervised, detached child and
+  yields its events; `attach()` re-adopts a running turn from its files after a restart;
+  `has_turn()` reports a readable `turn.json`.
+
+The Layer 2 runner is **POSIX only**: it uses `/bin/sh` and process groups (`os.killpg`). Every
+current consumer runs on Linux.
+
+README sections for the turn service are aspirational until Layer 3 is released.
 
 ## Development
 
