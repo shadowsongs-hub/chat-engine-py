@@ -1,0 +1,7 @@
+{
+  "name": "chat-engine-conformance",
+  "private": true,
+  "dependencies": {
+    "@shadowsongs-hub/chat-contract": "0.18.0"
+  }
+}
