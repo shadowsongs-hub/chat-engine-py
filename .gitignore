@@ -31,3 +31,6 @@ uv.lock
 .opencode/command/
 .opencode/agents/
 # <<< Agentic Beacon (managed) <<<
+
+# Conformance bin dependencies
+conformance/node_modules/
