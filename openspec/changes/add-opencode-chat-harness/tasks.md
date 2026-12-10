@@ -37,10 +37,10 @@ HARN-3557; do not merge the release-please PR. Never name a host or IP in source
 **Validation**: uv run pytest tests/unit/test_harness_base.py -q exits 0
 <!-- opsx:phase-summary:1:end -->
 
-- [ ] 1.1 In `src/chat_engine/harnesses/registry.py` add `OPENCODE_HARNESS = "opencode"` beside
+- [x] 1.1 In `src/chat_engine/harnesses/registry.py` add `OPENCODE_HARNESS = "opencode"` beside
       `AGY_HARNESS`, and import `chat_engine.harnesses.opencode` in `_load_builtin_drivers`
       (design D15). Export `OPENCODE_HARNESS` from `src/chat_engine/harnesses/__init__.py`.
-- [ ] 1.2 Extend the lazy-load test in `tests/unit/test_harness_base.py` (its TC5): importing
+- [x] 1.2 Extend the lazy-load test in `tests/unit/test_harness_base.py` (its TC5): importing
       `chat_engine.harnesses` loads no driver module, and `chat_harness_names()` then holds
       `opencode` beside `claude-code` and `agy`.
 <!-- opsx:tdd:1.2:begin -->
@@ -61,7 +61,7 @@ HARN-3557; do not merge the release-please PR. Never name a host or IP in source
 **Validation**: uv run pytest tests/unit/test_opencode.py -q exits 0
 <!-- opsx:phase-summary:2:end -->
 
-- [ ] 2.1 Add `src/chat_engine/harnesses/opencode.py` with `OpencodeChatHarness`: `name`,
+- [x] 2.1 Add `src/chat_engine/harnesses/opencode.py` with `OpencodeChatHarness`: `name`,
       `label = "opencode"`, `cache_profile = None`; `argv` per D1, D7, D8 and D10 (refusals
       first, then the argv, then the per-workspace record of model and server names); `stdin`
       returns the message as UTF-8 (D1); `env` adds `OPENCODE_CONFIG_CONTENT`,
@@ -69,10 +69,10 @@ HARN-3557; do not merge the release-please PR. Never name a host or IP in source
       config document of D3, D4 and D5; `session_missing` returns False (D6); `transcript`,
       `context_categories` per D13; `surface_for` per D11; `failure` per D12. Register the driver
       at import. The module docstring states R2.
-- [ ] 2.2 In the same module add `OpencodeChatParser` per D9, D10 and D11: `decode`, `verify`,
+- [x] 2.2 In the same module add `OpencodeChatParser` per D9, D10 and D11: `decode`, `verify`,
       `events`, `call_boundary`, `turn_usage`. Reuse `tool_path` and the agy helpers named in
       the design's Reuse section.
-- [ ] 2.3 Add `tests/unit/test_opencode.py` with fake opencode JSON lines and no process:
+- [x] 2.3 Add `tests/unit/test_opencode.py` with fake opencode JSON lines and no process:
       the argv, the env config document, the refusals, the parser events, usage, boundaries,
       name mapping and failures. Use parametrize rows over new test functions.
 <!-- opsx:tdd:2.3:begin -->
@@ -104,7 +104,7 @@ HARN-3557; do not merge the release-please PR. Never name a host or IP in source
 **Validation**: the PR body has a `## Live smoke check` section with the four runs; uv run pytest tests/unit exits 0
 <!-- opsx:phase-summary:3:end -->
 
-- [ ] 3.1 On the dev host, with the real `opencode` binary and the OpenCode Go account, run
+- [x] 3.1 On the dev host, with the real `opencode` binary and the OpenCode Go account, run
       turns through `LocalTurnRunner` and `OpencodeChatHarness` with a small stdio MCP server
       written for the check (kept out of the repo): (a) a fresh turn with a system prompt;
       (b) a turn that calls the MCP tool, and is asked to use a built-in file tool, which must
@@ -113,5 +113,5 @@ HARN-3557; do not merge the release-please PR. Never name a host or IP in source
       config assumption the real output disproves, and add a unit case for it. Put the event
       lists and the process check in the PR body under `## Live smoke check`, with the host
       named only as "the dev host".
-- [ ] 3.2 Run `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src` and
+- [x] 3.2 Run `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src` and
       `uv run pytest tests/unit`; all exit 0.
