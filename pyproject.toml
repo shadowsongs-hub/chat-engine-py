@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "chat-engine-py"
-version = "0.0.1"
+version = "0.1.0"
 description = "Harness-neutral Python backend SDK for standardized agent chat (wire contract, multi-harness runner, turn service)"
 readme = "README.md"
 requires-python = ">=3.12"
