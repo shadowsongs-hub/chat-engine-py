@@ -13,7 +13,6 @@ no history and no error. The app's system prompt still applies, because it is se
 
 import json
 import re
-from collections import deque
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -73,8 +72,11 @@ _RATE = re.compile(
 _RESETS_AT = re.compile(
     r"Resets at (\d{4}-\d{2}-\d{2}T[0-9:.]+(?:Z|[+-]\d{2}:?\d{2})?)"
 )
+#: The step end reasons that continue the turn: a tool ran, and another model step follows.
+_CONTINUE_REASONS = frozenset({"tool-calls"})
+#: The step end reasons that end a turn without an answer to show.
+_FAILED_REASONS = frozenset({"length", "content-filter", "error"})
 #: The line kinds that carry model output, after the surface check passed (D11).
-_MAX_PENDING_RECORDS = 8
 _MODEL_LINES = frozenset({"text", "tool_use", "step_finish"})
 
 
@@ -382,13 +384,16 @@ class OpencodeChatParser:
             input_tokens + _count(cache.get("read")) + _count(cache.get("write"))
         )
         self.finished_calls += 1
-        if part.get("reason") != "stop":
+        reason = part.get("reason")
+        if reason in _CONTINUE_REASONS:
             return []
+        # Any other end reason is the last step of the turn, so the turn still gets its one
+        # terminal event and its usage (a `length` end is an error, not a silent exit).
         return [
             DoneEvent(
                 session_id=self.session_id or "",
                 result=self.last_text,
-                is_error=False,
+                is_error=reason in _FAILED_REASONS,
                 usage=self.turn_usage(),
             )
         ]
@@ -403,10 +408,10 @@ class OpencodeChatHarness:
 
     def __init__(self) -> None:
         # What argv learned per workspace, for the parser the runner builds for the same workspace.
-        # Each argv pushes one record and the matching parse pops the oldest, so concurrent turns
-        # in one workspace keep their own record and no entry outlives its turn. The cap bounds
-        # records of turns whose spawn failed before parse.
-        self._records: dict[Path, deque[_WorkspaceRecord]] = {}
+        # The runner stops any earlier turn of a workspace before it spawns the next, so the newest
+        # argv is the live turn: it replaces the record, and parse takes it. A record left by a
+        # failed spawn is replaced by the next turn, never queued ahead of it.
+        self._records: dict[Path, _WorkspaceRecord] = {}
 
     def argv(self, turn: ChatTurnSpec) -> list[str]:
         """The `opencode` argv of one turn (D1). The message goes on stdin."""
@@ -441,11 +446,8 @@ class OpencodeChatHarness:
         if turn.session_id:
             argv += ["--session", turn.session_id]
         argv += list(turn.extra_args)
-        records = self._records.setdefault(
-            turn.workspace, deque(maxlen=_MAX_PENDING_RECORDS)
-        )
-        records.append(
-            _WorkspaceRecord(model=model_argument, servers=servers, allowed=patterns)
+        self._records[turn.workspace] = _WorkspaceRecord(
+            model=model_argument, servers=servers, allowed=patterns
         )
         return argv
 
@@ -467,10 +469,7 @@ class OpencodeChatHarness:
         }
 
     def parse(self, workspace: Path, enricher: ToolEventEnricher) -> ChatStreamParser:
-        records = self._records.get(workspace)
-        record = records.popleft() if records else None
-        if records is not None and not records:
-            del self._records[workspace]
+        record = self._records.pop(workspace, None)
         if record is None:
             return OpencodeChatParser(workspace, enricher)
         return OpencodeChatParser(

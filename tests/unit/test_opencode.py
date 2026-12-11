@@ -433,16 +433,35 @@ def test_no_session_is_missing_and_no_transcript(tmp_path: Path) -> None:
     assert harness.name == OPENCODE_HARNESS
 
 
-def test_turns_in_one_workspace_keep_their_own_record_and_leave_none_behind(
+def test_newest_argv_owns_the_workspace_record_and_parse_leaves_none_behind(
     tmp_path: Path,
 ) -> None:
     harness = OpencodeChatHarness()
-    harness.argv(_spec(tmp_path, model="m-one"))
-    harness.argv(_spec(tmp_path, model="m-two"))
+    harness.argv(_spec(tmp_path, model="m-stale"))  # a spawn that failed before parse
+    harness.argv(_spec(tmp_path, model="m-live"))
 
-    first = harness.parse(tmp_path, Enricher())
-    second = harness.parse(tmp_path, Enricher())
+    live = harness.parse(tmp_path, Enricher())
+    reattach = harness.parse(tmp_path, Enricher())
 
-    assert getattr(first, "model", "").endswith("m-one")
-    assert getattr(second, "model", "").endswith("m-two")
+    assert getattr(live, "model", "").endswith("m-live")
+    assert getattr(reattach, "model", "") == ""
     assert harness._records == {}
+
+
+def test_a_length_step_end_is_a_terminal_error_done_with_usage(
+    tmp_path: Path,
+) -> None:
+    parser = OpencodeChatParser(tmp_path, Enricher())
+    parser.events({"type": "step_start", "sessionID": SESSION})
+    events = parser.events(
+        {
+            "type": "step_finish",
+            "sessionID": SESSION,
+            "part": {"reason": "length", "tokens": _tokens(10, 3, 0, 0, 0)},
+        }
+    )
+
+    done = [event for event in events if isinstance(event, DoneEvent)]
+    assert len(done) == 1
+    assert done[0].is_error is True
+    assert done[0].usage is not None
