@@ -465,3 +465,50 @@ def test_a_length_step_end_is_a_terminal_error_done_with_usage(
     assert len(done) == 1
     assert done[0].is_error is True
     assert done[0].usage is not None
+
+
+def test_a_turn_ends_with_one_terminal_event(tmp_path: Path) -> None:
+    parser = OpencodeChatParser(tmp_path, Enricher())
+
+    events = _drive(
+        parser,
+        [
+            _line("error", error={"message": "provider exploded"}),
+            _line("step_finish", {"reason": "stop", "tokens": _tokens(1, 1)}),
+        ],
+    )
+
+    dones = [event for event in events if isinstance(event, DoneEvent)]
+    assert len(dones) == 1
+    assert dones[0].is_error is True
+
+
+def test_a_resumed_turn_with_another_session_id_is_an_error(tmp_path: Path) -> None:
+    parser = OpencodeChatParser(tmp_path, Enricher(), requested_session="ses_lost")
+
+    events = _drive(
+        parser,
+        [
+            _line("step_start"),
+            _line("step_finish", {"reason": "stop", "tokens": _tokens(1, 1)}),
+        ],
+    )
+
+    dones = [event for event in events if isinstance(event, DoneEvent)]
+    assert len(dones) == 1
+    assert dones[0].is_error is True
+    assert "session_not_found" in dones[0].result
+
+
+def test_a_resumed_turn_with_the_same_session_id_is_not_an_error(
+    tmp_path: Path,
+) -> None:
+    parser = OpencodeChatParser(tmp_path, Enricher(), requested_session=SESSION)
+
+    events = _drive(
+        parser,
+        [_line("step_finish", {"reason": "stop", "tokens": _tokens(1, 1)})],
+    )
+
+    dones = [event for event in events if isinstance(event, DoneEvent)]
+    assert [done.is_error for done in dones] == [False]

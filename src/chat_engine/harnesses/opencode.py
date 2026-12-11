@@ -7,7 +7,7 @@ allows only the app's MCP tools. The message goes on stdin, and the next turn re
 ``--session <id>``.
 
 Risk R2: opencode does not refuse an unknown session id, it creates one. A resumed turn whose session
-was lost therefore continues silently as a fresh session with the same id: the user sees a reply with
+was lost therefore continues silently as a fresh session: the user sees a reply with
 no history and no error. The app's system prompt still applies, because it is sent on every turn.
 """
 
@@ -91,6 +91,7 @@ class _WorkspaceRecord:
     model: str
     servers: tuple[str, ...]
     allowed: tuple[str, ...]
+    session_id: str = ""
 
 
 def _mcp_entries(mcp_config: Mapping[str, object] | None) -> dict[str, Any]:
@@ -238,12 +239,15 @@ class OpencodeChatParser:
         model: str = "",
         servers: Sequence[str] = (),
         allowed: Sequence[str] = (),
+        requested_session: str = "",
     ) -> None:
         self.workspace = workspace
         self.enricher = enricher
         self.model = model
         self.servers = tuple(servers)
         self.allowed = tuple(allowed)
+        self.requested_session = requested_session
+        self._done = False
         self.session_id: str | None = None
         self.last_text = ""
         self.input_tokens = 0
@@ -308,6 +312,17 @@ class OpencodeChatParser:
                 self.session_id = session
                 self._meta_emitted = True
                 events.append(MetaEvent(model=self.model, session_id=self.session_id))
+                if self.requested_session and session != self.requested_session:
+                    # The resumed session was not found and opencode started another one (R2).
+                    return self._finish(
+                        events,
+                        DoneEvent(
+                            session_id=session,
+                            result="session_not_found: opencode did not resume "
+                            f"session {self.requested_session}",
+                            is_error=True,
+                        ),
+                    )
         kind = value.get("type")
         if kind == "text":
             text = _mapping(value.get("part")).get("text")
@@ -317,18 +332,32 @@ class OpencodeChatParser:
         elif kind == "tool_use":
             events.extend(self._tool_events(_mapping(value.get("part"))))
         elif kind == "step_finish":
-            events.extend(self._step_finish(_mapping(value.get("part"))))
+            finished = self._step_finish(_mapping(value.get("part")))
+            if self._done:
+                finished = [e for e in finished if not isinstance(e, DoneEvent)]
+            for event in finished:
+                if isinstance(event, DoneEvent):
+                    self._done = True
+            events.extend(finished)
         elif kind == "error" or (
             isinstance(kind, str) and kind.startswith("provider.")
         ):
             message = _error_text(value) or ""
-            events.append(
+            return self._finish(
+                events,
                 DoneEvent(
                     session_id=self.session_id or "",
                     result=message,
                     is_error=True,
-                )
+                ),
             )
+        return events
+
+    def _finish(self, events: list[ChatEvent], done: DoneEvent) -> list[ChatEvent]:
+        """Append the turn's one terminal event; a later one is dropped."""
+        if not self._done:
+            self._done = True
+            events.append(done)
         return events
 
     def _tool_events(self, part: Mapping[str, Any]) -> list[ChatEvent]:
@@ -447,7 +476,10 @@ class OpencodeChatHarness:
             argv += ["--session", turn.session_id]
         argv += list(turn.extra_args)
         self._records[turn.workspace] = _WorkspaceRecord(
-            model=model_argument, servers=servers, allowed=patterns
+            model=model_argument,
+            servers=servers,
+            allowed=patterns,
+            session_id=turn.session_id or "",
         )
         return argv
 
@@ -478,6 +510,7 @@ class OpencodeChatHarness:
             model=record.model,
             servers=record.servers,
             allowed=record.allowed,
+            requested_session=record.session_id,
         )
 
     def verify(self, value: Mapping[str, Any]) -> InitVerdict:
