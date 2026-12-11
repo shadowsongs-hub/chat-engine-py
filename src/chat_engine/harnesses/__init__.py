@@ -30,6 +30,7 @@ from chat_engine.harnesses.base import (
 from chat_engine.harnesses.registry import (
     AGY_HARNESS,
     CLAUDE_CODE_HARNESS,
+    OPENCODE_HARNESS,
     UnknownChatHarness,
     chat_harness,
     chat_harness_names,
@@ -42,6 +43,7 @@ __all__ = [
     "CACHE_MISS_READ_SHARE",
     "CLAUDE_CODE_HARNESS",
     "EFFORT_LEVELS",
+    "OPENCODE_HARNESS",
     "CallBoundary",
     "CallCacheUse",
     "ChatHarness",
