@@ -94,7 +94,7 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:phase-summary:3:end -->
 
 
-- [ ] 3.1 On the build host, run `opencode --version`, `opencode auth list --standalone
+- [x] 3.1 On the build host, run `opencode --version`, `opencode auth list --standalone
       --format json` and `opencode api GET /api/model`. Confirm the shapes match design
       Context; adjust the parser if v2.5.1 differs (design R1). Record the version and the
       result of `OpencodeProber().login("opencode", run)` and `.models(...)` in the PR body.
