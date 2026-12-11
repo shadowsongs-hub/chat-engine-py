@@ -151,8 +151,9 @@ print(after)
     assert result.returncode == 0, result.stderr
     before, names, after = result.stdout.strip().splitlines()
     assert "claude_code" not in before and "agy" not in before
-    assert "'claude-code'" in names and "'agy'" in names
-    assert "claude_code" in after and "agy" in after
+    assert "opencode" not in before
+    assert "'claude-code'" in names and "'agy'" in names and "'opencode'" in names
+    assert "claude_code" in after and "agy" in after and "opencode" in after
 
 
 def test_driver_failure_reads_a_drivers_failure_member_or_none() -> None:
@@ -165,4 +166,14 @@ def test_driver_failure_reads_a_drivers_failure_member_or_none() -> None:
 
 
 def test_the_built_in_drivers_are_registered() -> None:
-    assert set(chat_harness_names()) >= {"claude-code", "agy"}
+    assert set(chat_harness_names()) >= {"claude-code", "agy", "opencode"}
+
+
+def test_the_opencode_lookup_returns_a_driver_with_argv() -> None:
+    # TC2: a lookup registers OpencodeChatHarness, which has argv.
+    from chat_engine.harnesses.registry import OPENCODE_HARNESS
+
+    driver = chat_harness("opencode")
+
+    assert driver.name == OPENCODE_HARNESS
+    assert callable(driver.argv)

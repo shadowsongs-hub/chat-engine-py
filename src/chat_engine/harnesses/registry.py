@@ -9,6 +9,7 @@ from chat_engine.harnesses.base import ChatHarness
 # The registry ids of the built-in chat drivers.
 CLAUDE_CODE_HARNESS = "claude-code"
 AGY_HARNESS = "agy"
+OPENCODE_HARNESS = "opencode"
 
 
 class UnknownChatHarness(LookupError):
@@ -39,6 +40,7 @@ def _load_builtin_drivers() -> None:
     """
     import chat_engine.harnesses.agy  # noqa: F401  # registers AgyHarness
     import chat_engine.harnesses.claude_code  # noqa: F401  # registers ClaudeCodeHarness
+    import chat_engine.harnesses.opencode  # noqa: F401  # registers OpencodeChatHarness
 
 
 def chat_harness(name: str) -> ChatHarness:
