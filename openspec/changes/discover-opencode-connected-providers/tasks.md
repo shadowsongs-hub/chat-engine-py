@@ -31,7 +31,7 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:phase-summary:1:end -->
 
 
-- [ ] 1.1 Change `OpencodeProber.login()` in `src/chat_engine/harnesses/probers.py` to run
+- [x] 1.1 Change `OpencodeProber.login()` in `src/chat_engine/harnesses/probers.py` to run
       `[binary, "auth", "list", "--standalone", "--format", "json"]` and map the answer per
       design D1. Update the class docstring.
 <!-- opsx:tdd:1.1:begin -->
@@ -44,7 +44,7 @@ The `testing` context has the full rules. It wins over any other test instructio
     - TC3: login with stdout 'not json' or '{}' (not a list), exit 0 → result 'probe_failed'
     - TC4: login with exit 1 → result 'probe_failed'; run returning None → covered by test_a_probe_that_did_not_finish_is_a_probe_failure
 <!-- opsx:tdd:1.1:end -->
-- [ ] 1.2 Change `parse_api_models()` to keep every row except the free built-in rows
+- [x] 1.2 Change `parse_api_models()` to keep every row except the free built-in rows
       (`settings.apiKey == "public"`), with id `<providerID>/<modelID>` and variants as
       efforts, per design D2. Update its docstring and the `GO_PROVIDER` comment (design D3).
       `GO_PROVIDER` stays exported.
@@ -70,13 +70,13 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:phase-summary:2:end -->
 
 
-- [ ] 2.1 In `tests/unit/test_probers.py`, replace the `opencode-in` / `opencode-out` params of
+- [x] 2.1 In `tests/unit/test_probers.py`, replace the `opencode-in` / `opencode-out` params of
       `test_each_prober_maps_login_output` with `auth list` JSON cases: one connected
       integration, an empty list, an integration with no connections, non-JSON output, and a
       non-zero exit (design D1, D4).
-- [ ] 2.2 Parametrize the opencode model test over a multi-provider payload, a free-only
+- [x] 2.2 Parametrize the opencode model test over a multi-provider payload, a free-only
       payload, an empty `data` list and a non-zero exit of `models()` (design D2, D4).
-- [ ] 2.3 Run `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src` and
+- [x] 2.3 Run `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src` and
       `uv run pytest tests/unit`; all pass.
 <!-- opsx:tdd:2.3:begin -->
   - **Input**: The working tree after phases 1 and 2

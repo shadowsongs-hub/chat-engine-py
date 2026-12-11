@@ -15,8 +15,16 @@ from chat_engine.harnesses.probers import (
 )
 
 
-def _run(*, stdout: str = "", stderr: str = "", returncode: int = 0):
+def _run(
+    *,
+    stdout: str = "",
+    stderr: str = "",
+    returncode: int = 0,
+    seen: list[list[str]] | None = None,
+):
     def run(argv: list[str]) -> SimpleNamespace:
+        if seen is not None:
+            seen.append(argv)
         return SimpleNamespace(returncode=returncode, stdout=stdout, stderr=stderr)
 
     return run
@@ -62,7 +70,7 @@ def _none(argv: list[str]):
         pytest.param(
             OpencodeProber(),
             "opencode",
-            "opencode-go/some-model\n",
+            '[{"id":"opencode-go","connections":[{"type":"credential"}]}]',
             "",
             0,
             None,
@@ -72,12 +80,52 @@ def _none(argv: list[str]):
         pytest.param(
             OpencodeProber(),
             "opencode",
-            "other/model\n",
+            "[]",
             "",
             0,
             None,
             "not_logged_in",
-            id="opencode-out",
+            id="opencode-empty",
+        ),
+        pytest.param(
+            OpencodeProber(),
+            "opencode",
+            '[{"id":"x","connections":[]}]',
+            "",
+            0,
+            None,
+            "not_logged_in",
+            id="opencode-no-connections",
+        ),
+        pytest.param(
+            OpencodeProber(),
+            "opencode",
+            "not json",
+            "",
+            0,
+            None,
+            "probe_failed",
+            id="opencode-not-json",
+        ),
+        pytest.param(
+            OpencodeProber(),
+            "opencode",
+            "{}",
+            "",
+            0,
+            None,
+            "probe_failed",
+            id="opencode-not-list",
+        ),
+        pytest.param(
+            OpencodeProber(),
+            "opencode",
+            "",
+            "",
+            1,
+            None,
+            "probe_failed",
+            id="opencode-exit",
         ),
         pytest.param(
             AgyProber(),
@@ -115,11 +163,14 @@ def test_each_prober_maps_login_output(
     prober, binary, stdout, stderr, returncode, marker, result
 ) -> None:
     # TC1.
+    seen: list[list[str]] = []
     outcome = prober.login(
-        binary, _run(stdout=stdout, stderr=stderr, returncode=returncode)
+        binary, _run(stdout=stdout, stderr=stderr, returncode=returncode, seen=seen)
     )
 
     assert outcome.result == result
+    if isinstance(prober, OpencodeProber):
+        assert seen == [[binary, "auth", "list", "--standalone", "--format", "json"]]
 
 
 @pytest.mark.parametrize(
@@ -168,23 +219,77 @@ def test_agy_model_ids_skips_the_fetching_line() -> None:
     )
 
 
-def test_the_opencode_models_carry_their_variants_as_efforts() -> None:
+@pytest.mark.parametrize(
+    ("payload", "returncode", "expected_parsed", "expected_models"),
+    [
+        pytest.param(
+            {
+                "data": [
+                    {
+                        "providerID": "opencode-go",
+                        "modelID": "m1",
+                        "variants": [{"id": "low"}, {"id": "high"}],
+                    },
+                    {"providerID": "google-ai-plan", "modelID": "gemini-4-neon"},
+                    {
+                        "providerID": "opencode",
+                        "modelID": "big-pickle",
+                        "settings": {"apiKey": "public"},
+                    },
+                ]
+            },
+            0,
+            (
+                HarnessModel(id="opencode-go/m1", efforts=("low", "high")),
+                HarnessModel(id="google-ai-plan/gemini-4-neon", efforts=()),
+            ),
+            (
+                HarnessModel(id="opencode-go/m1", efforts=("low", "high")),
+                HarnessModel(id="google-ai-plan/gemini-4-neon", efforts=()),
+            ),
+            id="multi-provider",
+        ),
+        pytest.param(
+            {
+                "data": [
+                    {
+                        "providerID": "opencode",
+                        "modelID": "big-pickle",
+                        "settings": {"apiKey": "public"},
+                    }
+                ]
+            },
+            0,
+            (),
+            None,
+            id="free-only",
+        ),
+        pytest.param(
+            {"data": []},
+            0,
+            (),
+            None,
+            id="empty-catalog",
+        ),
+        pytest.param(
+            {"data": [{"providerID": "opencode-go", "modelID": "m1"}]},
+            1,
+            (HarnessModel(id="opencode-go/m1", efforts=()),),
+            None,
+            id="non-zero-exit",
+        ),
+    ],
+)
+def test_the_opencode_models_carry_their_variants_as_efforts(
+    payload, returncode, expected_parsed, expected_models
+) -> None:
     # TC2.
-    text = json.dumps(
-        {
-            "data": [
-                {
-                    "providerID": "opencode-go",
-                    "modelID": "m1",
-                    "variants": [{"id": "low"}, {"id": "high"}],
-                },
-                {"providerID": "other", "modelID": "m2"},
-            ]
-        }
-    )
+    text = json.dumps(payload)
 
-    assert parse_api_models(text) == (
-        HarnessModel(id="opencode-go/m1", efforts=("low", "high")),
+    assert parse_api_models(text) == expected_parsed
+    assert (
+        OpencodeProber().models("opencode", _run(stdout=text, returncode=returncode))
+        == expected_models
     )
 
 
