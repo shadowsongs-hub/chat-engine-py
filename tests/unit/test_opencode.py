@@ -500,6 +500,22 @@ def test_a_resumed_turn_with_another_session_id_is_an_error(tmp_path: Path) -> N
     assert "session_not_found" in dones[0].result
 
 
+def test_a_session_mismatch_fails_the_surface_check_so_the_child_is_halted(
+    tmp_path: Path,
+) -> None:
+    harness = OpencodeChatHarness()
+    parser = OpencodeChatParser(tmp_path, Enricher(), requested_session="ses_lost")
+
+    verdict = parser.verify(json.loads(_line("step_start")))
+
+    assert verdict.surface is not None
+    error = harness.surface_for(SurfaceCheck("surface", lambda a, t: None)).error
+    message = error(*verdict.surface)
+    assert message is not None
+    assert "session_not_found" in message
+    assert "ses_lost" in message
+
+
 def test_a_resumed_turn_with_the_same_session_id_is_not_an_error(
     tmp_path: Path,
 ) -> None:

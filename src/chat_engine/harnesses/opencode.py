@@ -219,8 +219,18 @@ def _tool_name(raw: str, servers: Sequence[str]) -> str:
     return raw
 
 
+# Marks a surface whose session is not the one asked for (R2); the turn stops before a tool runs.
+_SESSION_MISMATCH = "session_not_found"
+
+
 def _surface_error(agents: list[str], tools: list[str]) -> str | None:
     """The surface check of an opencode turn: the chat-engine agent ran (D11)."""
+    for agent in agents:
+        if agent.startswith(_SESSION_MISMATCH):
+            return (
+                f"{_SESSION_MISMATCH}: opencode did not resume session "
+                f"{agent[len(_SESSION_MISMATCH) :].lstrip(':')}"
+            )
     return None if AGENT_NAME in agents else OPENCODE_SURFACE_ERROR
 
 
@@ -295,6 +305,19 @@ class OpencodeChatParser:
             if self._verified:
                 return InitVerdict(model_output=True)
             self._verified = True
+            session = value.get("sessionID")
+            if (
+                self.requested_session
+                and isinstance(session, str)
+                and session
+                and session != self.requested_session
+            ):
+                # The resumed session was not found and opencode started another one (R2). A
+                # failed surface check halts the child, so no tool of the new session runs.
+                return InitVerdict(
+                    surface=([f"{_SESSION_MISMATCH}:{self.requested_session}"], []),
+                    model_output=True,
+                )
             surface: tuple[list[str], list[str]] = (
                 [AGENT_NAME],
                 list(self.allowed),
