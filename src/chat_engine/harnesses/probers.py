@@ -21,7 +21,7 @@ from chat_engine.harnesses.base import (
 #: The claude-code models the console offers: the fallback when a probe has no models.
 CLAUDE_MODELS: tuple[str, ...] = ("opus", "sonnet", "haiku")
 
-#: The provider opencode reads its models from: the OpenCode Go subscription.
+#: The OpenCode Go provider id. This module no longer filters on it.
 GO_PROVIDER = "opencode-go"
 
 #: The text agy prints when no account is signed in, lower-cased for the match.
@@ -59,25 +59,38 @@ class ClaudeProber:
 
 
 class OpencodeProber:
-    """opencode 2 on OpenCode Go. Lists models locally, no model call.
+    """opencode 2 across all connected providers. Lists models locally, no model call.
 
-    The login check uses ``opencode models --standalone``; a Go model in that list means the
-    subscription is connected. The model read uses ``opencode api GET /api/model``.
+    The login check uses ``opencode auth list --standalone --format json``; any integration
+    with at least one connection means a provider is connected. The model read uses
+    ``opencode api GET /api/model``.
     """
 
     def login(self, binary: str, run: ProbeRunner) -> ProbeOutcome:
-        completed = run([binary, "models", "--standalone"])
+        completed = run([binary, "auth", "list", "--standalone", "--format", "json"])
         if completed is None:
             return ProbeOutcome("unknown", "probe_failed", "login check did not finish")
         if completed.returncode != 0:
             return ProbeOutcome(
                 "unknown", "probe_failed", f"exit status {completed.returncode}"
             )
-        prefix = f"{GO_PROVIDER}/"
-        if any(line.startswith(prefix) for line in completed.stdout.splitlines()):
+        try:
+            payload = json.loads(completed.stdout)
+        except ValueError:
+            return ProbeOutcome("unknown", "probe_failed", "login output is not JSON")
+        if not isinstance(payload, list):
+            return ProbeOutcome(
+                "unknown", "probe_failed", "login output is not a JSON list"
+            )
+        if any(
+            isinstance(entry, dict)
+            and isinstance(entry.get("connections"), list)
+            and bool(entry["connections"])
+            for entry in payload
+        ):
             return ProbeOutcome("logged_in", "pass")
         return ProbeOutcome(
-            "logged_out", "not_logged_in", "OpenCode Go is not connected"
+            "logged_out", "not_logged_in", "no OpenCode provider is connected"
         )
 
     def models(self, binary: str, run: ProbeRunner) -> tuple[HarnessModel, ...] | None:
@@ -158,10 +171,11 @@ def _agy_models(text: str) -> tuple[HarnessModel, ...]:
 
 
 def parse_api_models(text: str) -> tuple[HarnessModel, ...]:
-    """The OpenCode Go models in ``opencode api GET /api/model``, with their variants as efforts.
+    """The connected-provider models in ``opencode api GET /api/model``, with variants as efforts.
 
-    The id is ``opencode-go/<modelID>``, the form ``opencode run -m`` takes. A server that has not
-    loaded its catalog yet answers an empty list, which reads as no models.
+    Each id is ``<providerID>/<modelID>``, the form ``opencode run -m`` takes. Free built-in
+    models (``settings.apiKey == "public"``) are skipped. A server that has not loaded its
+    catalog yet answers an empty list, which reads as no models.
     """
     try:
         payload = json.loads(text)
@@ -172,10 +186,19 @@ def parse_api_models(text: str) -> tuple[HarnessModel, ...]:
         return ()
     models: list[HarnessModel] = []
     for row in rows:
-        if not isinstance(row, dict) or row.get("providerID") != GO_PROVIDER:
+        if not isinstance(row, dict):
             continue
+        settings = row.get("settings")
+        if isinstance(settings, dict) and settings.get("apiKey") == "public":
+            continue
+        provider_id = row.get("providerID")
         model_id = row.get("modelID")
-        if not isinstance(model_id, str) or not model_id:
+        if (
+            not isinstance(provider_id, str)
+            or not provider_id
+            or not isinstance(model_id, str)
+            or not model_id
+        ):
             continue
         variants = row.get("variants")
         efforts = tuple(
@@ -183,5 +206,5 @@ def parse_api_models(text: str) -> tuple[HarnessModel, ...]:
             for v in (variants if isinstance(variants, list) else [])
             if isinstance(v, dict) and isinstance(v.get("id"), str)
         )
-        models.append(HarnessModel(id=f"{GO_PROVIDER}/{model_id}", efforts=efforts))
+        models.append(HarnessModel(id=f"{provider_id}/{model_id}", efforts=efforts))
     return tuple(models)
