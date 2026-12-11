@@ -431,3 +431,18 @@ def test_no_session_is_missing_and_no_transcript(tmp_path: Path) -> None:
 
     assert transcript["status"] == "missing"
     assert harness.name == OPENCODE_HARNESS
+
+
+def test_turns_in_one_workspace_keep_their_own_record_and_leave_none_behind(
+    tmp_path: Path,
+) -> None:
+    harness = OpencodeChatHarness()
+    harness.argv(_spec(tmp_path, model="m-one"))
+    harness.argv(_spec(tmp_path, model="m-two"))
+
+    first = harness.parse(tmp_path, Enricher())
+    second = harness.parse(tmp_path, Enricher())
+
+    assert getattr(first, "model", "").endswith("m-one")
+    assert getattr(second, "model", "").endswith("m-two")
+    assert harness._records == {}

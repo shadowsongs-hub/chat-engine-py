@@ -13,6 +13,7 @@ no history and no error. The app's system prompt still applies, because it is se
 
 import json
 import re
+from collections import deque
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -73,6 +74,7 @@ _RESETS_AT = re.compile(
     r"Resets at (\d{4}-\d{2}-\d{2}T[0-9:.]+(?:Z|[+-]\d{2}:?\d{2})?)"
 )
 #: The line kinds that carry model output, after the surface check passed (D11).
+_MAX_PENDING_RECORDS = 8
 _MODEL_LINES = frozenset({"text", "tool_use", "step_finish"})
 
 
@@ -401,7 +403,10 @@ class OpencodeChatHarness:
 
     def __init__(self) -> None:
         # What argv learned per workspace, for the parser the runner builds for the same workspace.
-        self._records: dict[Path, _WorkspaceRecord] = {}
+        # Each argv pushes one record and the matching parse pops the oldest, so concurrent turns
+        # in one workspace keep their own record and no entry outlives its turn. The cap bounds
+        # records of turns whose spawn failed before parse.
+        self._records: dict[Path, deque[_WorkspaceRecord]] = {}
 
     def argv(self, turn: ChatTurnSpec) -> list[str]:
         """The `opencode` argv of one turn (D1). The message goes on stdin."""
@@ -436,8 +441,11 @@ class OpencodeChatHarness:
         if turn.session_id:
             argv += ["--session", turn.session_id]
         argv += list(turn.extra_args)
-        self._records[turn.workspace] = _WorkspaceRecord(
-            model=model_argument, servers=servers, allowed=patterns
+        records = self._records.setdefault(
+            turn.workspace, deque(maxlen=_MAX_PENDING_RECORDS)
+        )
+        records.append(
+            _WorkspaceRecord(model=model_argument, servers=servers, allowed=patterns)
         )
         return argv
 
@@ -459,7 +467,10 @@ class OpencodeChatHarness:
         }
 
     def parse(self, workspace: Path, enricher: ToolEventEnricher) -> ChatStreamParser:
-        record = self._records.get(workspace)
+        records = self._records.get(workspace)
+        record = records.popleft() if records else None
+        if records is not None and not records:
+            del self._records[workspace]
         if record is None:
             return OpencodeChatParser(workspace, enricher)
         return OpencodeChatParser(
