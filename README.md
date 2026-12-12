@@ -30,7 +30,9 @@ vendor SDK or prescribing a database layer.
 ## Install
 
 ```bash
-pip install "chat-engine-py[fastapi]>=0.1.0" --index-url https://<your-package-index>/simple
+pip install "chat-engine-py[fastapi]"
+# or with uv:
+uv add "chat-engine-py[fastapi]"
 ```
 
 The core layers import with no FastAPI installed; the `[fastapi]` extra adds the optional HTTP

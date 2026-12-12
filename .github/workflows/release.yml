@@ -1,7 +1,12 @@
 name: Release
 
-# Publishes chat-engine-py to the configured PyPI index when the version in pyproject.toml
-# is not yet published. Re-running on a push with no version bump is a safe no-op.
+# Publishes chat-engine-py to public PyPI via Trusted Publishing (OIDC) when the
+# version in pyproject.toml is not yet published. Re-running on a push with no
+# version bump is a safe no-op.
+#
+# Enable automatic publishing on main by setting repository variable
+# `PYPI_PUBLISH_ENABLED=true` after configuring the PyPI Trusted Publisher for
+# `shadowsongs-hub/chat-engine-py` (workflow: `release.yml`, environment: `pypi`).
 on:
   push:
     branches:
@@ -16,9 +21,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
-    if: github.ref == 'refs/heads/main' && vars.PYPI_SERVER_URL != ''
-    runs-on: self-hosted
+  build:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.ref == 'refs/heads/main' && vars.PYPI_PUBLISH_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    outputs:
+      should_publish: ${{ steps.check.outputs.should_publish }}
+      version: ${{ steps.check.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -27,10 +37,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Check whether current version is already published
+      - name: Check whether current version is already published on PyPI
         id: check
-        env:
-          PYPI_SERVER_URL: ${{ vars.PYPI_SERVER_URL }}
         run: |
           python3 - <<'PY'
           import os, tomllib, urllib.error, urllib.request
@@ -39,21 +47,18 @@ jobs:
               project = tomllib.load(f)["project"]
           name = project["name"]
           version = project["version"]
-          base = os.environ["PYPI_SERVER_URL"].rstrip("/")
-          index_url = f"{base}/simple/{name}/"
+          url = f"https://pypi.org/pypi/{name}/{version}/json"
           already = False
           try:
-              with urllib.request.urlopen(index_url, timeout=10) as resp:
-                  body = resp.read().decode("utf-8", errors="ignore")
-              needle = f"{name.replace('-', '_')}-{version}-"
-              already = needle in body or f"{name}-{version}.tar.gz" in body
+              with urllib.request.urlopen(url, timeout=10) as resp:
+                  already = resp.status == 200
           except urllib.error.HTTPError as exc:
               if exc.code != 404:
                   raise
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               out.write(f"version={version}\n")
               out.write(f"should_publish={'false' if already else 'true'}\n")
-          print(f"{name} {version}: already_published={already}")
+          print(f"{name} {version}: already_published_on_pypi={already}")
           PY
 
       - name: Test before publish
@@ -61,6 +66,7 @@ jobs:
         run: |
           uv sync --extra fastapi --group dev
           uv run ruff check .
+          uv run ruff format --check .
           uv run mypy src
           uv run pytest tests/unit
 
@@ -68,10 +74,28 @@ jobs:
         if: steps.check.outputs.should_publish == 'true'
         run: uv build --out-dir dist
 
-      - name: Publish to PyPI index
+      - name: Upload build artifacts
         if: steps.check.outputs.should_publish == 'true'
-        env:
-          UV_PUBLISH_URL: ${{ vars.PYPI_SERVER_URL }}
-          UV_PUBLISH_USERNAME: ${{ secrets.PYPI_USERNAME || 'homelab' }}
-          UV_PUBLISH_PASSWORD: ${{ secrets.PYPI_PASSWORD || 'homelab' }}
-        run: uv publish --publish-url "$UV_PUBLISH_URL" dist/*
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+
+  publish-pypi:
+    needs: build
+    if: needs.build.outputs.should_publish == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/chat-engine-py
+    permissions:
+      id-token: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: Publish to PyPI via Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@release/v1
