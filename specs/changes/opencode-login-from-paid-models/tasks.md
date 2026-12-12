@@ -31,7 +31,7 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:phase-summary:1:end -->
 
 
-- [ ] 1.1 In `src/chat_engine/harnesses/probers.py`, change `OpencodeProber.login()` per design
+- [x] 1.1 In `src/chat_engine/harnesses/probers.py`, change `OpencodeProber.login()` per design
       D1-D3: keep `auth list` first; on no connection or on any `auth list` failure, call
       `self.models(binary, run)`; a non-empty result returns `logged_in/pass`; otherwise return
       the outcome `auth list` alone gave (`logged_out` or `probe_failed` with its reason).
@@ -58,7 +58,7 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:phase-summary:2:end -->
 
 
-- [ ] 2.1 In `tests/unit/test_probers.py`, add a sequenced fake runner that answers `auth list`
+- [x] 2.1 In `tests/unit/test_probers.py`, add a sequenced fake runner that answers `auth list`
       and `api GET /api/model` separately, and cover the cases in design D4. Adjust the
       "only `auth list` ran" assertion in `test_each_prober_maps_login_output` so it holds for
       the opencode cases that still run one command.
@@ -67,7 +67,7 @@ The `testing` context has the full rules. It wins over any other test instructio
   - **Expected Output**: The TCs of task 1.1 are covered by parametrize rows; existing claude and agy login cases unchanged
   - **Validation**: uv run pytest tests/unit/test_probers.py
 <!-- opsx:tdd:2.1:end -->
-- [ ] 2.2 Run `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src` and
+- [x] 2.2 Run `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src` and
       `uv run pytest tests/unit`; all pass.
 <!-- opsx:tdd:2.2:begin -->
   - **Input**: The working tree after phases 1 and 2

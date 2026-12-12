@@ -62,11 +62,22 @@ class OpencodeProber:
     """opencode 2 across all connected providers. Lists models locally, no model call.
 
     The login check uses ``opencode auth list --standalone --format json``; any integration
-    with at least one connection means a provider is connected. The model read uses
+    with at least one connection means a provider is connected. A provider set by an
+    environment variable or ``opencode.json`` has no stored connection, so when ``auth list``
+    shows none (or fails) the login check falls back to ``opencode api GET /api/model``: at
+    least one paid model listed there also means logged in. The model read uses
     ``opencode api GET /api/model``.
     """
 
     def login(self, binary: str, run: ProbeRunner) -> ProbeOutcome:
+        outcome = self._login_from_auth_list(binary, run)
+        if outcome.login == "logged_in":
+            return outcome
+        if self.models(binary, run) is not None:
+            return ProbeOutcome("logged_in", "pass")
+        return outcome
+
+    def _login_from_auth_list(self, binary: str, run: ProbeRunner) -> ProbeOutcome:
         completed = run([binary, "auth", "list", "--standalone", "--format", "json"])
         if completed is None:
             return ProbeOutcome("unknown", "probe_failed", "login check did not finish")
