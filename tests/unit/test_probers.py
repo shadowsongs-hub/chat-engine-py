@@ -34,6 +34,31 @@ def _none(argv: list[str]):
     return None
 
 
+def _sequenced_opencode_run(
+    *,
+    auth: tuple[str, int] | None,
+    models: tuple[str, int] | None,
+    seen: list[list[str]] | None = None,
+):
+    """Answer ``auth list`` and ``api GET /api/model`` separately; ``None`` is no finish."""
+
+    def run(argv: list[str]):
+        if seen is not None:
+            seen.append(argv)
+        if argv[1:3] == ["auth", "list"]:
+            spec = auth
+        elif argv[1:4] == ["api", "GET", "/api/model"]:
+            spec = models
+        else:  # pragma: no cover - an unexpected command reads as no finish
+            return None
+        if spec is None:
+            return None
+        stdout, returncode = spec
+        return SimpleNamespace(returncode=returncode, stdout=stdout, stderr="")
+
+    return run
+
+
 @pytest.mark.parametrize(
     ("prober", "binary", "stdout", "stderr", "returncode", "marker", "result"),
     [
@@ -169,8 +194,126 @@ def test_each_prober_maps_login_output(
     )
 
     assert outcome.result == result
-    if isinstance(prober, OpencodeProber):
+    if isinstance(prober, OpencodeProber) and result == "pass":
+        # The connected case (opencode-in) still runs only ``auth list``.
         assert seen == [[binary, "auth", "list", "--standalone", "--format", "json"]]
+
+
+_PAID_MODELS = '{"data": [{"providerID": "anthropic", "modelID": "claude-x"}]}'
+_FREE_MODELS = (
+    '{"data": [{"providerID": "opencode", "modelID": "big-pickle",'
+    ' "settings": {"apiKey": "public"}}]}'
+)
+_CONNECTED = '[{"id":"opencode-go","connections":[{"type":"credential"}]}]'
+
+
+@pytest.mark.parametrize(
+    ("auth", "models", "result", "login", "only_auth"),
+    [
+        # TC1: a connection decides on one command.
+        pytest.param(
+            (_CONNECTED, 0),
+            (_PAID_MODELS, 0),
+            "pass",
+            "logged_in",
+            True,
+            id="tc1-connected",
+        ),
+        # TC2: no connection, paid models listed.
+        pytest.param(
+            ("[]", 0), (_PAID_MODELS, 0), "pass", "logged_in", False, id="tc2-paid"
+        ),
+        # TC3: no connection, no paid models.
+        pytest.param(
+            ("[]", 0),
+            ('{"data": []}', 0),
+            "not_logged_in",
+            "logged_out",
+            False,
+            id="tc3-empty",
+        ),
+        pytest.param(
+            ("[]", 0),
+            (_FREE_MODELS, 0),
+            "not_logged_in",
+            "logged_out",
+            False,
+            id="tc3-free-only",
+        ),
+        pytest.param(
+            ("[]", 0),
+            (_PAID_MODELS, 1),
+            "not_logged_in",
+            "logged_out",
+            False,
+            id="tc3-exit",
+        ),
+        pytest.param(
+            ("[]", 0), None, "not_logged_in", "logged_out", False, id="tc3-none"
+        ),
+        # TC4: auth list fails, paid models listed.
+        pytest.param(
+            ("", 1), (_PAID_MODELS, 0), "pass", "logged_in", False, id="tc4-exit"
+        ),
+        pytest.param(
+            ("not json", 0),
+            (_PAID_MODELS, 0),
+            "pass",
+            "logged_in",
+            False,
+            id="tc4-not-json",
+        ),
+        pytest.param(
+            ("{}", 0), (_PAID_MODELS, 0), "pass", "logged_in", False, id="tc4-not-list"
+        ),
+        pytest.param(
+            None, (_PAID_MODELS, 0), "pass", "logged_in", False, id="tc4-none"
+        ),
+        # TC5: auth list fails, no paid models.
+        pytest.param(
+            ("", 1),
+            ('{"data": []}', 0),
+            "probe_failed",
+            "unknown",
+            False,
+            id="tc5-exit",
+        ),
+        pytest.param(
+            ("not json", 0),
+            (_FREE_MODELS, 0),
+            "probe_failed",
+            "unknown",
+            False,
+            id="tc5-not-json",
+        ),
+        pytest.param(
+            ("{}", 0),
+            (_PAID_MODELS, 1),
+            "probe_failed",
+            "unknown",
+            False,
+            id="tc5-not-list",
+        ),
+        pytest.param(None, None, "probe_failed", "unknown", False, id="tc5-none"),
+    ],
+)
+def test_opencode_login_falls_back_to_paid_models(
+    auth, models, result, login, only_auth
+) -> None:
+    seen: list[list[str]] = []
+
+    outcome = OpencodeProber().login(
+        "opencode", _sequenced_opencode_run(auth=auth, models=models, seen=seen)
+    )
+
+    assert outcome.result == result
+    assert outcome.login == login
+    if result == "probe_failed":
+        assert outcome.reason
+    if only_auth:
+        assert seen == [
+            ["opencode", "auth", "list", "--standalone", "--format", "json"]
+        ]
 
 
 @pytest.mark.parametrize(
