@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.2.0](https://github.com/shadowsongs-hub/chat-engine-py/compare/chat-engine-py-v0.1.0...chat-engine-py-v0.2.0) (2026-12-12)
+
+
+### Features
+
+* Add opencode interactive ChatHarness driver to chat-engine-py and verify on OpenCode Go (0.2.0) (HARN-3468 roll-up 1) ([10ad996](https://github.com/shadowsongs-hub/chat-engine-py/commit/10ad996d5c10c1ca8e2b011fa81dbe0cb0b3fb82))
+* **harnesses:** add opencode chat harness (HARN-3556) ([344401b](https://github.com/shadowsongs-hub/chat-engine-py/commit/344401bd6db84d1cb92a5b4c33f41a2264ec0b70))
+* **harnesses:** add opencode chat harness (HARN-3556) ([c519cac](https://github.com/shadowsongs-hub/chat-engine-py/commit/c519cac2b87a448c4983196beab0411e2479e9bc))
+* **harnesses:** discover every connected OpenCode provider (HARN-3663) ([9e12a95](https://github.com/shadowsongs-hub/chat-engine-py/commit/9e12a959befc03bc834ab53ac9b1d8114f83be64))
+* **harnesses:** discover every connected OpenCode provider (HARN-3663) ([26ea77c](https://github.com/shadowsongs-hub/chat-engine-py/commit/26ea77ce305aadadbc8458847006863ee9f6c774))
+* **harnesses:** report opencode logged_in when paid models are listed ([fcf9eff](https://github.com/shadowsongs-hub/chat-engine-py/commit/fcf9eff7b0ef8ea9653d7b4e25a0aff14fed3dd6))
+* **harnesses:** report opencode logged_in when paid models are listed (HARN-3773) ([7b92a32](https://github.com/shadowsongs-hub/chat-engine-py/commit/7b92a329d02da243d1d4b56da3265c0ccb1cbda5))
+
+
+### Bug Fixes
+
+* **ci,pkg:** require PYPI_PUBLISH_ENABLED on dispatch, drop PEP 639 redundant classifier, ignore npm scripts ([d148f22](https://github.com/shadowsongs-hub/chat-engine-py/commit/d148f22dcc2e43b14c64333f2cb68a37ce060b7a))
+* **ci:** gate release workflow_dispatch to main and enable skip-existing ([569980d](https://github.com/shadowsongs-hub/chat-engine-py/commit/569980d977e32a5d46b96b7ca2b8bb682281cdbd))
+* **ci:** run CI on pull requests targeting any branch ([3b63d64](https://github.com/shadowsongs-hub/chat-engine-py/commit/3b63d64fbb696aa3a75a0f9de82b3015ff388749))
+* **ci:** run CI on pull requests targeting any branch (including consolidation/*) ([cc4f682](https://github.com/shadowsongs-hub/chat-engine-py/commit/cc4f682a6b0fee2c26b853f7fe8f7b38f71d0393))
+* **opencode:** emit one terminal event and flag a resume that lands on another session ([143531c](https://github.com/shadowsongs-hub/chat-engine-py/commit/143531c90d9364d994b7a58c219f96b368c54169))
+* **opencode:** end every non-tool step with a DoneEvent; one argv record per workspace (HARN-3468) ([060c3b4](https://github.com/shadowsongs-hub/chat-engine-py/commit/060c3b4292784e3ce3631d480baaaaaa994757be))
+* **opencode:** halt the child on a session mismatch via the surface check ([fecaa3d](https://github.com/shadowsongs-hub/chat-engine-py/commit/fecaa3db0ca958a5ea76589aa7d338f0ec7ae9a6))
+* **opencode:** pair each turn's argv record with its own parse (HARN-3468) ([4496dd2](https://github.com/shadowsongs-hub/chat-engine-py/commit/4496dd22bbd1bbe3147acdf9a33ab69038322724))
+
+
+### Documentation
+
+* **openspec:** plan add-opencode-chat-harness (HARN-3556) ([fc3597d](https://github.com/shadowsongs-hub/chat-engine-py/commit/fc3597da4096b1a7692ddfb3a0c136b8ddfb0750))
+* **openspec:** plan discover-opencode-connected-providers (HARN-3663) ([a7277c2](https://github.com/shadowsongs-hub/chat-engine-py/commit/a7277c262da4135d0b04c6dc1bf4fb9e6fdb55f3))
+* **openspec:** plan force-release-0-2-0 (HARN-3612) ([078b6ff](https://github.com/shadowsongs-hub/chat-engine-py/commit/078b6ff4c4b4e3dc2307b88633c48dcb7cc2b9db))
+* **openspec:** tick task 3.1 for HARN-3663 ([528266e](https://github.com/shadowsongs-hub/chat-engine-py/commit/528266e0a8f9b6d99f5b26e500523036cc997b5d))
+* **specs:** plan opencode login from paid provider models (HARN-3773) ([50a5683](https://github.com/shadowsongs-hub/chat-engine-py/commit/50a568377d79570a013d5297a28c4f145d6a3cdd))
+
+
+### Miscellaneous Chores
+
+* release 0.2.0 ([61df54a](https://github.com/shadowsongs-hub/chat-engine-py/commit/61df54ae60c85c5f809a491a5d4260f0feccff7a))
+
 ## [0.1.0](https://github.com/shadowsongs-hub/chat-engine-py/compare/chat-engine-py-v0.0.1...chat-engine-py-v0.1.0) (2026-12-09)
 
 
