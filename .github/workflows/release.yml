@@ -22,9 +22,7 @@ concurrency:
 
 jobs:
   build:
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' || vars.PYPI_PUBLISH_ENABLED == 'true')
+    if: github.ref == 'refs/heads/main' && vars.PYPI_PUBLISH_ENABLED == 'true'
     runs-on: ubuntu-latest
     outputs:
       should_publish: ${{ steps.check.outputs.should_publish }}
