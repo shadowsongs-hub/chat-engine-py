@@ -1,8 +1,7 @@
 # AGENTS.md — chat-engine-py
 
 `chat-engine-py` (import name `chat_engine`) is the shared, harness-neutral Python backend SDK
-for interactive agent chat across internal apps (and designed for future public open-source
-release).
+for interactive agent chat.
 
 ## Hard Invariants
 
@@ -14,12 +13,12 @@ release).
    attachment stores) are typed `Protocol` interfaces with optional in-memory/filesystem
    reference implementations.
 3. **Public-ready source & git history:** Never hardcode internal IP addresses, private PyPI
-   URLs, homelab hostnames, or credentials in source files, tests, docs, or configs. Private
-   registry URLs live only in CI repository variables (`vars.PYPI_SERVER_URL`).
+   URLs, homelab hostnames, or credentials in source files, tests, docs, or configs.
 4. **Interactive chat only:** Autonomous workflow launchers (`LaunchDriver`), config stores,
    and Conductor-specific roles/guards stay in `agentic-conductor`, never here.
 5. **Wire contract fidelity:** Event shapes, routes, error bodies, and attachment limits must
    conform to `@shadowsongs-hub/chat-contract` (`chat-turn.openapi.json`).
+6. **Specs folder naming:** Store design/change specs under `specs/` (never `openspec/`).
 
 ## Code & Testing Conventions
 

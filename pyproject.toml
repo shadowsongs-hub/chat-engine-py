@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
@@ -7,12 +7,30 @@ name = "chat-engine-py"
 version = "0.1.0"
 description = "Harness-neutral Python backend SDK for standardized agent chat (wire contract, multi-harness runner, turn service)"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Song Yikun" }]
+keywords = ["agent", "chat", "llm", "fastapi", "sdk", "claude", "opencode"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
 requires-python = ">=3.12"
 dependencies = [
     "anyio>=4.0",
     "loguru>=0.7",
     "pydantic>=2.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/shadowsongs-hub/chat-engine-py"
+Repository = "https://github.com/shadowsongs-hub/chat-engine-py"
+Issues = "https://github.com/shadowsongs-hub/chat-engine-py/issues"
+Changelog = "https://github.com/shadowsongs-hub/chat-engine-py/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 fastapi = [

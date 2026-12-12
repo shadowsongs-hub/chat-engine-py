@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   check:
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -43,8 +43,8 @@ jobs:
         run: uv build --out-dir dist
 
   chat-conformance:
-    runs-on: self-hosted
-    # Same-repo PRs only: it checks out and runs PR-controlled code on the private runner.
+    runs-on: ubuntu-latest
+    # Same-repo PRs only: skips fork PRs that cannot access NPM_TOKEN.
     if: >-
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository
@@ -77,9 +77,10 @@ jobs:
       - name: Install the chat-conformance bin
         working-directory: conformance
         env:
+          # Read-only read:packages token; only runs on same-repo branches (never fork PRs).
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Run chat conformance
         run: uv run pytest tests/conformance -q --timeout=300
