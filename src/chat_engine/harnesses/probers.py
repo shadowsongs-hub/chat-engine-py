@@ -4,6 +4,7 @@ A probe runs local commands only: no model is called, and no command output is k
 login flag and the model list.
 """
 
+import hashlib
 import json
 
 from chat_engine.harnesses.agy_usage import (
@@ -28,8 +29,19 @@ GO_PROVIDER = "opencode-go"
 _AGY_SIGN_IN = "sign in"
 
 
+def hash_account_id(raw: str) -> str:
+    """The first 16 hex characters of sha256 of ``raw``'s UTF-8 bytes.
+
+    Account identities are reported only in this hashed form; the raw value is never kept.
+    """
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
 class ClaudeProber:
-    """``claude auth status --json``. Only the ``loggedIn`` flag is read."""
+    """``claude auth status --json``. Reads ``loggedIn`` and, when logged in, ``orgId``.
+
+    ``orgId`` is reported only as ``hash_account_id(orgId)``; ``email`` is never read.
+    """
 
     def login(self, binary: str, run: ProbeRunner) -> ProbeOutcome:
         completed = run([binary, "auth", "status", "--json"])
@@ -45,7 +57,11 @@ class ClaudeProber:
             return ProbeOutcome("unknown", "probe_failed", "login output is not JSON")
         logged_in = payload.get("loggedIn") if isinstance(payload, dict) else None
         if logged_in is True:
-            return ProbeOutcome("logged_in", "pass")
+            org_id = payload.get("orgId") if isinstance(payload, dict) else None
+            account_key = (
+                hash_account_id(org_id) if isinstance(org_id, str) and org_id else None
+            )
+            return ProbeOutcome("logged_in", "pass", account_key=account_key)
         if logged_in is False:
             return ProbeOutcome("logged_out", "not_logged_in", "not logged in")
         return ProbeOutcome("unknown", "probe_failed", "login output has no loggedIn")
@@ -67,6 +83,11 @@ class OpencodeProber:
     shows none (or fails) the login check falls back to ``opencode api GET /api/model``: at
     least one paid model listed there also means logged in. The model read uses
     ``opencode api GET /api/model``.
+
+    On the ``auth list`` path, a provider whose connection ``label`` names an account
+    (differs from the entry ``name`` and ``id``) reports ``hash_account_id(label)``
+    keyed by provider id in ``provider_account_keys``. API-key and env connections
+    name no account, so they report no key. The ``/api/model`` fallback reports no keys.
     """
 
     def login(self, binary: str, run: ProbeRunner) -> ProbeOutcome:
@@ -99,7 +120,11 @@ class OpencodeProber:
             and bool(entry["connections"])
             for entry in payload
         ):
-            return ProbeOutcome("logged_in", "pass")
+            return ProbeOutcome(
+                "logged_in",
+                "pass",
+                provider_account_keys=_provider_account_keys(payload),
+            )
         return ProbeOutcome(
             "logged_out", "not_logged_in", "no OpenCode provider is connected"
         )
@@ -112,7 +137,10 @@ class OpencodeProber:
 
 
 class AgyProber:
-    """``agy models``: the model list, which needs a sign-in and no model call."""
+    """``agy models``: the model list, which needs a sign-in and no model call.
+
+    agy exposes no account scope, so no account key is reported.
+    """
 
     def login(self, binary: str, run: ProbeRunner) -> ProbeOutcome:
         completed = run([binary, "models"])
@@ -179,6 +207,39 @@ def _agy_models(text: str) -> tuple[HarnessModel, ...]:
         HarnessModel(id=base, efforts=tuple(sorted(efforts, key=EFFORT_LEVELS.index)))
         for base, efforts in bases.items()
     )
+
+
+def _provider_account_keys(payload: list[object]) -> tuple[tuple[str, str], ...]:
+    """One hashed key per provider whose connections name exactly one account.
+
+    A connection names an account when its ``label`` is a non-empty string that differs
+    from the entry's ``name`` and ``id``. Malformed shapes are skipped, never raised.
+    """
+    pairs: list[tuple[str, str]] = []
+    for entry in payload:
+        if not isinstance(entry, dict):
+            continue
+        provider_id = entry.get("id")
+        connections = entry.get("connections")
+        if not isinstance(provider_id, str) or not provider_id:
+            continue
+        if not isinstance(connections, list) or not connections:
+            continue
+        name = entry.get("name")
+        labels: set[str] = set()
+        for connection in connections:
+            if not isinstance(connection, dict):
+                continue
+            label = connection.get("label")
+            if not isinstance(label, str) or not label:
+                continue
+            if label == name or label == provider_id:
+                continue
+            labels.add(label)
+        if len(labels) == 1:
+            pairs.append((provider_id, hash_account_id(next(iter(labels)))))
+    pairs.sort(key=lambda pair: pair[0])
+    return tuple(pairs)
 
 
 def parse_api_models(text: str) -> tuple[HarnessModel, ...]:
