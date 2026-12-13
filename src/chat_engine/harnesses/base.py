@@ -264,11 +264,15 @@ class ProbeOutcome:
     """What a harness's login check found.
 
     ``result`` is ``pass``, ``not_logged_in`` or ``probe_failed``.
+    ``account_key`` and ``provider_account_keys`` hold only ``hash_account_id`` output:
+    a hashed account identity, never a raw account id or email.
     """
 
     login: Literal["logged_in", "logged_out", "unknown"]
     result: Literal["pass", "not_logged_in", "probe_failed"]
     reason: str | None = None
+    account_key: str | None = None
+    provider_account_keys: tuple[tuple[str, str], ...] = ()
 
 
 class HarnessProber(Protocol):

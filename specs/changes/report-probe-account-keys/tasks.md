@@ -77,10 +77,10 @@ pytest tests/ -v --tb=short
 <!-- opsx:phase-summary:1:end -->
 
 
-- [ ] 1.1 In `src/chat_engine/harnesses/base.py`, add `account_key: str | None = None` and
+- [x] 1.1 In `src/chat_engine/harnesses/base.py`, add `account_key: str | None = None` and
       `provider_account_keys: tuple[tuple[str, str], ...] = ()` to `ProbeOutcome` after
       `reason` (design D1). Update the docstring: both hold only `hash_account_id` output.
-- [ ] 1.2 In `src/chat_engine/harnesses/probers.py`, add `hash_account_id(raw: str) -> str`
+- [x] 1.2 In `src/chat_engine/harnesses/probers.py`, add `hash_account_id(raw: str) -> str`
       returning the first 16 hex characters of sha256 of the UTF-8 bytes (design D2).
 <!-- opsx:tdd:1.2:begin -->
   - **Input**: A raw account id string
@@ -100,7 +100,7 @@ pytest tests/ -v --tb=short
 <!-- opsx:phase-summary:2:end -->
 
 
-- [ ] 2.1 `ClaudeProber.login()`: on `loggedIn is True` with a non-empty string `orgId`,
+- [x] 2.1 `ClaudeProber.login()`: on `loggedIn is True` with a non-empty string `orgId`,
       return `ProbeOutcome("logged_in", "pass", account_key=hash_account_id(orgId))`; else
       no key. Never read `email` (design D3, D6). Update the class docstring.
 <!-- opsx:tdd:2.1:begin -->
@@ -112,7 +112,7 @@ pytest tests/ -v --tb=short
     - TC2: '{"loggedIn": true}', or orgId '' or 42 → result 'pass', account_key None
     - TC3: '{"loggedIn": false, "orgId": "org-abc"}' → result 'not_logged_in', account_key None
 <!-- opsx:tdd:2.1:end -->
-- [ ] 2.2 `OpencodeProber._login_from_auth_list()`: on `logged_in`, build
+- [x] 2.2 `OpencodeProber._login_from_auth_list()`: on `logged_in`, build
       `provider_account_keys` per design D4 (label differs from `name` and `id`; one distinct
       account per provider; sorted by provider id). The `/api/model` fallback in `login()`
       returns no keys. Update the class docstring.
@@ -126,7 +126,7 @@ pytest tests/ -v --tb=short
     - TC3: one provider whose two connections carry different email labels → no pair for that provider, result 'pass'
     - TC4: auth list '[]' and /api/model with one paid row → result 'pass', provider_account_keys == ()
 <!-- opsx:tdd:2.2:end -->
-- [ ] 2.3 `AgyProber.login()`: no change in behaviour; add one docstring line that agy exposes
+- [x] 2.3 `AgyProber.login()`: no change in behaviour; add one docstring line that agy exposes
       no account scope, so no key is reported (design D5).
 <!-- opsx:tdd:2.3:begin -->
   - **Input**: The stdout of agy models
@@ -146,11 +146,11 @@ pytest tests/ -v --tb=short
 <!-- opsx:phase-summary:3:end -->
 
 
-- [ ] 3.1 In `tests/unit/test_probers.py`, cover each prober with fixture output: claude with
+- [x] 3.1 In `tests/unit/test_probers.py`, cover each prober with fixture output: claude with
       `orgId` and `email`, opencode with several providers (OAuth label, API key, env), agy
       with none. Assert no returned value, `repr(outcome)` included, contains the raw `orgId`
       or email.
-- [ ] 3.2 Run `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src` and
+- [x] 3.2 Run `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src` and
       `uv run pytest tests/unit`; all pass, existing prober tests unchanged.
 
 ## 4. Release

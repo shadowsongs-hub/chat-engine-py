@@ -1,5 +1,6 @@
 """The host-side probes: login and models with a fake ProbeRunner (design D12)."""
 
+import hashlib
 import json
 from types import SimpleNamespace
 
@@ -11,6 +12,7 @@ from chat_engine.harnesses.probers import (
     ClaudeProber,
     OpencodeProber,
     agy_model_ids,
+    hash_account_id,
     parse_api_models,
 )
 
@@ -441,3 +443,147 @@ def test_a_malformed_model_list_gives_none_or_no_models() -> None:
     assert parse_api_models("not json") == ()
     assert OpencodeProber().models("opencode", _run(stdout="not json")) is None
     assert AgyProber().models("agy", _run(stdout="", returncode=1)) is None
+
+
+def test_hash_account_id_is_first_16_hex_of_sha256() -> None:
+    expected = hashlib.sha256(b"org-123").hexdigest()[:16]
+
+    assert hash_account_id("org-123") == expected
+    assert len(expected) == 16
+    assert all(char in "0123456789abcdef" for char in hash_account_id("org-123"))
+
+
+@pytest.mark.parametrize(
+    ("stdout", "result", "account_key"),
+    [
+        pytest.param(
+            '{"loggedIn": true, "orgId": "org-abc", "email": "a@example.com"}',
+            "pass",
+            hash_account_id("org-abc") if "hash_account_id" in globals() else None,
+            id="logged-in-with-org",
+        ),
+        pytest.param('{"loggedIn": true}', "pass", None, id="logged-in-no-org"),
+        pytest.param(
+            '{"loggedIn": true, "orgId": ""}', "pass", None, id="logged-in-empty-org"
+        ),
+        pytest.param(
+            '{"loggedIn": true, "orgId": 42}', "pass", None, id="logged-in-numeric-org"
+        ),
+        pytest.param(
+            '{"loggedIn": false, "orgId": "org-abc"}',
+            "not_logged_in",
+            None,
+            id="logged-out-with-org",
+        ),
+    ],
+)
+def test_claude_login_reports_hashed_org_id(stdout, result, account_key) -> None:
+    outcome = ClaudeProber().login("claude", _run(stdout=stdout))
+
+    assert outcome.result == result
+    assert outcome.account_key == account_key
+    assert outcome.provider_account_keys == ()
+    assert "org-abc" not in repr(outcome)
+    assert "a@example.com" not in repr(outcome)
+
+
+def test_opencode_login_reports_per_provider_hashed_labels() -> None:
+    auth = json.dumps(
+        [
+            {
+                "id": "google-ai-plan",
+                "name": "Google AI Plan",
+                "connections": [
+                    {"type": "credential", "method": "oauth", "label": "a@example.com"}
+                ],
+            },
+            {
+                "id": "opencode-go",
+                "name": "OpenCode Go",
+                "connections": [
+                    {"type": "credential", "method": "key", "label": "OpenCode Go"}
+                ],
+            },
+            {
+                "id": "typesafe",
+                "name": "Typesafe",
+                "connections": [{"type": "env", "name": "TYPESAFE_API_KEY"}],
+            },
+        ]
+    )
+
+    outcome = OpencodeProber().login("opencode", _run(stdout=auth))
+
+    assert outcome.result == "pass"
+    assert outcome.account_key is None
+    assert outcome.provider_account_keys == (
+        ("google-ai-plan", hash_account_id("a@example.com")),
+    )
+    assert "a@example.com" not in repr(outcome)
+
+
+def test_opencode_login_sorts_provider_keys_by_provider_id() -> None:
+    auth = json.dumps(
+        [
+            {
+                "id": "zeta",
+                "name": "Zeta",
+                "connections": [{"label": "z@example.com"}],
+            },
+            {
+                "id": "alpha",
+                "name": "Alpha",
+                "connections": [{"label": "b@example.com"}],
+            },
+        ]
+    )
+
+    outcome = OpencodeProber().login("opencode", _run(stdout=auth))
+
+    assert outcome.result == "pass"
+    assert outcome.provider_account_keys == (
+        ("alpha", hash_account_id("b@example.com")),
+        ("zeta", hash_account_id("z@example.com")),
+    )
+    assert "b@example.com" not in repr(outcome)
+    assert "z@example.com" not in repr(outcome)
+
+
+def test_opencode_login_skips_provider_with_multiple_account_labels() -> None:
+    auth = json.dumps(
+        [
+            {
+                "id": "google-ai-plan",
+                "name": "Google AI Plan",
+                "connections": [
+                    {"label": "a@example.com"},
+                    {"label": "b@example.com"},
+                ],
+            }
+        ]
+    )
+
+    outcome = OpencodeProber().login("opencode", _run(stdout=auth))
+
+    assert outcome.result == "pass"
+    assert outcome.provider_account_keys == ()
+    assert outcome.account_key is None
+
+
+def test_opencode_login_fallback_reports_no_provider_keys() -> None:
+    outcome = OpencodeProber().login(
+        "opencode",
+        _sequenced_opencode_run(auth=("[]", 0), models=(_PAID_MODELS, 0)),
+    )
+
+    assert outcome.result == "pass"
+    assert outcome.account_key is None
+    assert outcome.provider_account_keys == ()
+
+
+def test_agy_login_reports_no_account_key() -> None:
+    outcome = AgyProber().login("agy", _run(stdout="gemini-4-neon-low\tGemini\n"))
+
+    assert outcome.result == "pass"
+    assert outcome.account_key is None
+    assert outcome.provider_account_keys == ()
