@@ -142,6 +142,9 @@ class FailureKind(StrEnum):
     QUOTA_EXHAUSTED = "quota_exhausted"  # the account's usage quota is spent
     RATE_LIMITED = "rate_limited"  # the harness answered 429 with no account telemetry
     AUTH_FAILED = "auth_failed"  # the account is not signed in or not allowed
+    UPSTREAM_UNAVAILABLE = (
+        "upstream_unavailable"  # the provider endpoint is down or unreachable
+    )
 
 
 @dataclass(frozen=True)

@@ -156,6 +156,11 @@ print(after)
     assert "claude_code" in after and "agy" in after and "opencode" in after
 
 
+def test_failure_kind_upstream_unavailable_round_trips() -> None:
+    # TC1: the new member's value looks it up.
+    assert FailureKind("upstream_unavailable") is FailureKind.UPSTREAM_UNAVAILABLE
+
+
 def test_driver_failure_reads_a_drivers_failure_member_or_none() -> None:
     # TC6.
     expected = DriverFailure(kind=FailureKind.AUTH_FAILED, message="no")
