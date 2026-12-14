@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.1](https://github.com/shadowsongs-hub/chat-engine-py/compare/chat-engine-py-v0.2.0...chat-engine-py-v0.2.1) (2026-12-13)
+
+
+### Features
+
+* **probers:** report hashed account keys from claude and opencode probers ([16dafc2](https://github.com/shadowsongs-hub/chat-engine-py/commit/16dafc242b6cd73364146ad80caf0be1db3d290e))
+* **probers:** report hashed account keys from claude and opencode probers (HARN-3867) ([6898042](https://github.com/shadowsongs-hub/chat-engine-py/commit/689804295694bde0a4a17956d620b68ba0e7f81c))
+
+
+### Documentation
+
+* **specs:** plan report-probe-account-keys (HARN-3867) ([f7b5dd6](https://github.com/shadowsongs-hub/chat-engine-py/commit/f7b5dd6c9d6bb8e29f875a859897b2b64852ec77))
+
 ## [0.2.0](https://github.com/shadowsongs-hub/chat-engine-py/compare/chat-engine-py-v0.1.0...chat-engine-py-v0.2.0) (2026-12-12)
 
 
