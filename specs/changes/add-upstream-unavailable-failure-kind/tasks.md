@@ -16,7 +16,7 @@
 <!-- opsx:phase-summary:1:end -->
 
 
-- [ ] 1.1 In `src/chat_engine/harnesses/base.py`, add
+- [x] 1.1 In `src/chat_engine/harnesses/base.py`, add
       `UPSTREAM_UNAVAILABLE = "upstream_unavailable"  # the provider endpoint is down or unreachable`
       as the last member of `FailureKind` (design D1). Change nothing else in the file.
 <!-- opsx:tdd:1.1:begin -->
@@ -27,7 +27,7 @@
     - TC1: FailureKind("upstream_unavailable") → is FailureKind.UPSTREAM_UNAVAILABLE
     - existing members: covered by test_claude_code.py and test_opencode.py classification tests
 <!-- opsx:tdd:1.1:end -->
-- [ ] 1.2 In `tests/unit/test_harness_base.py`, add one test that
+- [x] 1.2 In `tests/unit/test_harness_base.py`, add one test that
       `FailureKind("upstream_unavailable") is FailureKind.UPSTREAM_UNAVAILABLE` (design D2).
-- [ ] 1.3 Run `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src` and
+- [x] 1.3 Run `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src` and
       `uv run pytest -q`; all pass. Commit with a `feat:` Conventional Commit message.
