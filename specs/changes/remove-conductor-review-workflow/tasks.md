@@ -31,8 +31,8 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:phase-summary:1:end -->
 
 
-- [ ] 1.1 Delete `.github/workflows/conductor-review.yml` (design D1). Change no other file.
-- [ ] 1.2 Run `git grep -nE 'conductor-review|CONDUCTOR_REVIEW_TOKEN|CONDUCTOR_URL' -- ':!specs/'`;
+- [x] 1.1 Delete `.github/workflows/conductor-review.yml` (design D1). Change no other file.
+- [x] 1.2 Run `git grep -nE 'conductor-review|CONDUCTOR_REVIEW_TOKEN|CONDUCTOR_URL' -- ':!specs/'`;
       it prints nothing (design D2). Commit with a `ci:` Conventional Commit message (design D3).
 <!-- opsx:tdd:1.2:begin -->
   - **Input**: git grep -nE 'conductor-review|CONDUCTOR_REVIEW_TOKEN|CONDUCTOR_URL' -- ':!specs/'
