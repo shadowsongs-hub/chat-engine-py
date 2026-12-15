@@ -79,6 +79,35 @@ PROJECTION_CASES = [
         id="error",
     ),
     pytest.param(
+        {
+            "type": "error",
+            "message": "m",
+            "code": "exit",
+            "failureKind": "quota_exhausted",
+            "resetsAt": 200,
+            "resetsAtIsFallback": False,
+        },
+        {"type": "error", "message": "m", "code": "exit"},
+        id="error-drops-failure-fields",
+    ),
+    pytest.param(
+        {
+            "type": "done",
+            "sessionId": "s-1",
+            "result": "r",
+            "isError": True,
+            "failureKind": "rate_limited",
+            "resetsAtIsFallback": True,
+        },
+        {
+            "type": "done",
+            "sessionId": "s-1",
+            "result": "r",
+            "isError": True,
+        },
+        id="done-drops-failure-fields",
+    ),
+    pytest.param(
         {"type": "queued", "position": 2, "lane": "x"},
         {"type": "queued", "position": 2},
         id="queued",

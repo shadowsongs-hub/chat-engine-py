@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from chat_engine.attachments import ChatAttachment
+from chat_engine.events import FailureKind
 from chat_engine.service.chat_service import (
     STOPPED_MESSAGE,
     ChatService,
@@ -538,6 +539,115 @@ async def test_compact_on_a_busy_chat_is_a_conflict() -> None:
         await service.compact(SCOPE, "chat-1")
 
     assert refused.value.code == "turn_in_progress"
+
+
+# TC11: the ended turn carries the terminal's structured failure fields.
+@pytest.mark.parametrize(
+    ("terminal", "kind", "resets", "fallback", "error_code"),
+    [
+        pytest.param(
+            {
+                "type": "error",
+                "code": "exit",
+                "message": "boom",
+                "failureKind": "quota_exhausted",
+                "resetsAt": 200,
+                "resetsAtIsFallback": False,
+            },
+            FailureKind.QUOTA_EXHAUSTED,
+            200,
+            False,
+            "exit",
+            id="error-terminal",
+        ),
+        pytest.param(
+            {
+                "type": "done",
+                "sessionId": "s-1",
+                "result": "r",
+                "isError": True,
+                "failureKind": "rate_limited",
+                "resetsAtIsFallback": True,
+            },
+            FailureKind.RATE_LIMITED,
+            None,
+            True,
+            "agent_error",
+            id="failed-done-terminal",
+        ),
+        pytest.param(
+            {"type": "error", "code": "exit", "message": "boom"},
+            None,
+            None,
+            False,
+            "exit",
+            id="plain-error-defaults",
+        ),
+        pytest.param(
+            {
+                "type": "error",
+                "code": "exit",
+                "message": "boom",
+                "failureKind": "unknown",
+                "resetsAt": 200,
+            },
+            None,
+            None,
+            False,
+            "exit",
+            id="unknown-failure-kind-defaults",
+        ),
+        pytest.param(
+            {
+                "type": "error",
+                "code": "exit",
+                "message": "boom",
+                "resetsAt": True,
+            },
+            None,
+            None,
+            False,
+            "exit",
+            id="bool-resets-at-dropped",
+        ),
+        pytest.param(
+            {
+                "type": "error",
+                "code": "exit",
+                "message": "boom",
+                "failureKind": "quota_exhausted",
+                "resetsAt": True,
+                "resetsAtIsFallback": "yes",
+            },
+            FailureKind.QUOTA_EXHAUSTED,
+            None,
+            False,
+            "exit",
+            id="non-int-resets-and-non-bool-fallback-dropped",
+        ),
+    ],
+)
+async def test_ended_turn_carries_the_terminals_structured_failure(
+    terminal: dict[str, object],
+    kind: FailureKind | None,
+    resets: int | None,
+    fallback: bool,
+    error_code: str,
+) -> None:
+    backend = FakeBackend()
+    runner = FakeRunner(
+        script=lambda request: [{"type": "meta", "model": "fake"}, terminal]
+    )
+    service = ChatService(backend, runner, ChatTurns())
+
+    record = await service.send(SCOPE, "chat-1", "hello")
+    await _wait(lambda: record.terminal)
+
+    ended = backend.ended[0]
+    assert ended.failure_kind is kind
+    assert ended.resets_at == resets
+    assert ended.resets_at_is_fallback is fallback
+    assert ended.error_code == error_code
 
 
 # TC10: a turn fence refusal fails the turn without opening the runner.

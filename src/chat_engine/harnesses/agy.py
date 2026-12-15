@@ -15,7 +15,9 @@ import re
 import shlex
 import subprocess
 import sys
+import time
 from collections.abc import Callable, Mapping, Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +37,8 @@ from chat_engine.harnesses.base import (
     CallBoundary,
     ChatStreamParser,
     ChatTurnSpec,
+    DriverFailure,
+    FailureKind,
     HarnessCacheProfile,
     HarnessRefusal,
     InitVerdict,
@@ -70,6 +74,53 @@ HOOK_TIMEOUT_SECONDS = 30
 NON_MODEL_STEPS = frozenset({"user_input", "system_message"})
 #: The stderr line of a conversation agy no longer has.
 _SESSION_NOT_FOUND = re.compile(r'conversation "[^"]+" not found')
+#: The agy quota and rate-limit texts, copied from the launch driver (design D9).
+_QUOTA_REACHED = re.compile(
+    r"individual quota reached|baseline model quota reached", re.IGNORECASE
+)
+_RATE_LIMITED_UPPER = re.compile(r"RESOURCE_EXHAUSTED")
+_RATE_LIMITED = re.compile(
+    r"resource has been exhausted|429 too many requests", re.IGNORECASE
+)
+_RESETS_IN = re.compile(r"Resets in\s+(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?", re.IGNORECASE)
+_REFRESH_NUMERIC = re.compile(
+    r"refresh on\s+(\d{1,2}/\d{1,2}/\d{4}),?\s+(\d{1,2}:\d{2}:\d{2}\s*[AP]M)",
+    re.IGNORECASE,
+)
+_REFRESH_NAMED = re.compile(r"refresh on\s+([A-Za-z]+ \d{1,2}, \d{4})", re.IGNORECASE)
+
+
+def _reset_epoch_from_line(line: str, now: float) -> int | None:
+    """The reset epoch a quota line names, or None (design D9).
+
+    Supports a countdown (``Resets in 1h2m3s``), a numeric date-time and a named date, both in
+    the host's local time since agy prints no zone.
+    """
+    match = _RESETS_IN.search(line)
+    if match is not None and any(group is not None for group in match.groups()):
+        hours, minutes, seconds = (
+            int(group) if group is not None else 0 for group in match.groups()
+        )
+        return int(now) + hours * 3600 + minutes * 60 + seconds
+    match = _REFRESH_NUMERIC.search(line)
+    if match is not None:
+        stamp = re.sub(r"\s+", " ", f"{match.group(1)} {match.group(2)}").strip()
+        try:
+            moment = datetime.strptime(stamp.upper(), "%m/%d/%Y %I:%M:%S %p")
+        except ValueError:
+            moment = None
+        if moment is not None:
+            return int(moment.timestamp())
+    match = _REFRESH_NAMED.search(line)
+    if match is not None:
+        try:
+            moment = datetime.strptime(match.group(1).title(), "%B %d, %Y")
+        except ValueError:
+            moment = None
+        if moment is not None:
+            return int(moment.timestamp())
+    return None
+
 
 #: How a git read runs: ``git -C <workspace> <args>``. None when it did not finish.
 GitFn = Callable[[Path, list[str]], subprocess.CompletedProcess[str] | None]
@@ -342,9 +393,15 @@ class AgyChatParser:
     ``events`` runs after, so the sums and tool ids see only lines the check let through.
     """
 
-    def __init__(self, workspace: Path, enricher: ToolEventEnricher) -> None:
+    def __init__(
+        self,
+        workspace: Path,
+        enricher: ToolEventEnricher,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
         self.workspace = workspace
         self.enricher = enricher
+        self._clock = clock
         self.conversation_id: str | None = None
         self.model: str | None = None
         self.tool_names: dict[str, str] = {}
@@ -357,9 +414,59 @@ class AgyChatParser:
         self.context_tokens: int | None = None
         # The agent_response steps whose first line this parser has seen.
         self._seen_steps: set[int] = set()
+        # The kept non-JSON lines, at most the last 50, for a failure's reset text (design D9).
+        self._non_json_lines: list[str] = []
 
     def decode(self, line: str) -> Mapping[str, Any] | None:
-        return _load(line)
+        value = _load(line)
+        if value is None:
+            stripped = line.strip()
+            if stripped:
+                self._non_json_lines.append(stripped)
+                if len(self._non_json_lines) > 50:
+                    del self._non_json_lines[0]
+        return value
+
+    def failure(self, value: Mapping[str, Any]) -> DriverFailure | None:
+        """The typed failure of an agy result line, with the turn's reset text (design D9)."""
+        if value.get("event") != "result":
+            return None
+        result = _mapping(value.get("result"))
+        if result.get("status") == "SUCCESS":
+            return None
+        lines = list(self._non_json_lines)
+        error = result.get("error")
+        if isinstance(error, str) and error:
+            lines.append(error)
+        for line in lines:
+            if _QUOTA_REACHED.search(line) is not None:
+                resets_at = self._quota_resets_at(lines)
+                return DriverFailure(
+                    kind=FailureKind.QUOTA_EXHAUSTED,
+                    message=line,
+                    resets_at=resets_at,
+                    resets_at_is_fallback=resets_at is None,
+                )
+        for line in lines:
+            if (
+                _RATE_LIMITED_UPPER.search(line) is not None
+                or _RATE_LIMITED.search(line) is not None
+            ):
+                return DriverFailure(
+                    kind=FailureKind.RATE_LIMITED,
+                    message=line,
+                    resets_at=None,
+                    resets_at_is_fallback=True,
+                )
+        return None
+
+    def _quota_resets_at(self, lines: Sequence[str]) -> int | None:
+        now = self._clock()
+        for line in lines:
+            resets_at = _reset_epoch_from_line(line, now)
+            if resets_at is not None:
+                return resets_at
+        return None
 
     def call_boundary(self, value: Mapping[str, Any]) -> CallBoundary | None:
         """The first line of a new ``agent_response`` step, or None.
@@ -559,9 +666,15 @@ class AgyHarness:
     label = "agy"
     cache_profile: HarnessCacheProfile | None = None
 
-    def __init__(self, git: GitFn | None = None) -> None:
+    def __init__(
+        self,
+        git: GitFn | None = None,
+        clock: Callable[[], float] | None = None,
+    ) -> None:
         # The git reader is injectable, so a test runs no git.
         self.git: GitFn = git if git is not None else _run_git
+        # The clock is injectable, so a test pins a countdown's "now" (design D9).
+        self.clock: Callable[[], float] = clock if clock is not None else time.time
 
     def argv(self, turn: ChatTurnSpec) -> list[str]:
         # Each refusal runs before anything is written.
@@ -588,7 +701,7 @@ class AgyHarness:
         return env
 
     def parse(self, workspace: Path, enricher: ToolEventEnricher) -> ChatStreamParser:
-        return AgyChatParser(workspace, enricher)
+        return AgyChatParser(workspace, enricher, clock=self.clock)
 
     def verify(self, value: Mapping[str, Any]) -> InitVerdict:
         # The runner checks the surface through the parser's verify; this member is the protocol's.

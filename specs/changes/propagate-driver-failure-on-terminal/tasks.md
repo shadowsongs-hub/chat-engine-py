@@ -34,11 +34,11 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:phase-summary:1:end -->
 
 
-- [ ] 1.1 Move `FailureKind` from `src/chat_engine/harnesses/base.py` to
+- [x] 1.1 Move `FailureKind` from `src/chat_engine/harnesses/base.py` to
       `src/chat_engine/events.py` unchanged; import it back in `base.py` so
       `chat_engine.harnesses.base.FailureKind` and `chat_engine.harnesses.FailureKind` stay the
       same object (design D1).
-- [ ] 1.2 In `src/chat_engine/events.py`, add `failure_kind: FailureKind | None = None`,
+- [x] 1.2 In `src/chat_engine/events.py`, add `failure_kind: FailureKind | None = None`,
       `resets_at: int | None = None` and `resets_at_is_fallback: bool = False` to `ErrorEvent`
       and `DoneEvent`, written by one shared helper with the D2 rule (design D2, D3).
 <!-- opsx:tdd:1.2:begin -->
@@ -50,9 +50,9 @@ The `testing` context has the full rules. It wins over any other test instructio
     - TC2: ErrorEvent(message='m', failure_kind=QUOTA_EXHAUSTED, resets_at=1765000000).to_dict() → failureKind 'quota_exhausted', resetsAt 1765000000, resetsAtIsFallback False
     - TC3: DoneEvent(session_id='s', result='r', is_error=True, failure_kind=RATE_LIMITED, resets_at_is_fallback=True).to_dict() → failureKind 'rate_limited', resetsAtIsFallback True, no resetsAt key
 <!-- opsx:tdd:1.2:end -->
-- [ ] 1.3 In `tests/unit/test_events.py`, cover the D2 rule for both events with one
+- [x] 1.3 In `tests/unit/test_events.py`, cover the D2 rule for both events with one
       parametrized test.
-- [ ] 1.4 In `tests/unit/test_contract.py`, add one case: an error and a done carrying the three
+- [x] 1.4 In `tests/unit/test_contract.py`, add one case: an error and a done carrying the three
       wire keys project with none of them (design D4). Do not change `contract.py`.
 
 ## 2. Parser failures
@@ -65,9 +65,9 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:phase-summary:2:end -->
 
 
-- [ ] 2.1 In `src/chat_engine/harnesses/claude_code.py`, set `resets_at_is_fallback=True` on the
+- [x] 2.1 In `src/chat_engine/harnesses/claude_code.py`, set `resets_at_is_fallback=True` on the
       `quota_exhausted` and `rate_limited` results of `result_failure` (design D8).
-- [ ] 2.2 In `src/chat_engine/harnesses/claude_code.py`, add `ClaudeChatParser(ClaudeStreamParser)`
+- [x] 2.2 In `src/chat_engine/harnesses/claude_code.py`, add `ClaudeChatParser(ClaudeStreamParser)`
       that records `rate_limit_event` lines and offers `failure(value)` with the D8 ladder;
       `ClaudeCodeHarness.parse` returns it (design D8).
 <!-- opsx:tdd:2.2:begin -->
@@ -81,9 +81,9 @@ The `testing` context has the full rules. It wins over any other test instructio
     - TC4: rate_limit_event with resetsAt true, NaN, -1 or 5000000000 only → resets_at None, fallback True
     - TC5: result error 'authentication_failed' → AUTH_FAILED, resets_at None, fallback False; a plain result → None
 <!-- opsx:tdd:2.2:end -->
-- [ ] 2.3 In `tests/unit/test_claude_code.py`, extend `test_failure_maps_the_result_line` to
+- [x] 2.3 In `tests/unit/test_claude_code.py`, extend `test_failure_maps_the_result_line` to
       assert `resets_at_is_fallback`, and add the parser ladder test.
-- [ ] 2.4 In `src/chat_engine/harnesses/agy.py`, add the injectable clock, the kept non-JSON
+- [x] 2.4 In `src/chat_engine/harnesses/agy.py`, add the injectable clock, the kept non-JSON
       lines and `AgyChatParser.failure(value)` with the D9 rules; `AgyHarness` takes an optional
       `clock` and passes it to the parser (design D9).
 <!-- opsx:tdd:2.4:begin -->
@@ -97,10 +97,10 @@ The `testing` context has the full rules. It wins over any other test instructio
     - TC4: non-JSON line 'RESOURCE_EXHAUSTED' or result error '429 Too Many Requests', status ERROR → RATE_LIMITED, resets_at None, fallback True
     - TC5: the same quota line with result status SUCCESS, or a step_update event → None
 <!-- opsx:tdd:2.4:end -->
-- [ ] 2.5 In `tests/unit/test_agy.py`, add one parametrized test of `AgyChatParser.failure`.
-- [ ] 2.6 In `tests/unit/test_opencode.py`, extend `test_failure_classifies_error_lines` to assert
+- [x] 2.5 In `tests/unit/test_agy.py`, add one parametrized test of `AgyChatParser.failure`.
+- [x] 2.6 In `tests/unit/test_opencode.py`, extend `test_failure_classifies_error_lines` to assert
       `resets_at_is_fallback` for the quota and rate cases. Do not change `opencode.py`.
-- [ ] 2.7 In `src/chat_engine/harnesses/base.py`, document the optional parser member
+- [x] 2.7 In `src/chat_engine/harnesses/base.py`, document the optional parser member
       `failure(value) -> DriverFailure | None` in the `ChatStreamParser` comment (design D5).
 
 ## 3. Relay and service
@@ -113,7 +113,7 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:phase-summary:3:end -->
 
 
-- [ ] 3.1 In `src/chat_engine/runner/relay.py`, ask the parser's `failure` first, else
+- [x] 3.1 In `src/chat_engine/runner/relay.py`, ask the parser's `failure` first, else
       `driver_failure` (design D5), keep the latest non-None failure (design D6), and attach it in
       `_Turn.terminal` to the `exit` error and to a held `DoneEvent` with `is_error=True` only
       (design D7).
@@ -127,9 +127,9 @@ The `testing` context has the full rules. It wins over any other test instructio
     - TC3: a failure line then a successful DoneEvent, or a turn stopped by timeout or abort → terminal has failure_kind None
     - TC4: a parser with no failure member and a harness with failure → the harness failure reaches the exit error
 <!-- opsx:tdd:3.1:end -->
-- [ ] 3.2 Add relay tests in `tests/unit/test_runner_relay.py` (or the module that already drives
+- [x] 3.2 Add relay tests in `tests/unit/test_runner_relay.py` (or the module that already drives
       a relay end to end, such as `tests/unit/test_runner_local.py`) for the D6 and D7 rules.
-- [ ] 3.3 In `src/chat_engine/service/messages.py`, add `turn_failure_from_event(event)`; in
+- [x] 3.3 In `src/chat_engine/service/messages.py`, add `turn_failure_from_event(event)`; in
       `src/chat_engine/service/chat_service.py`, add the three fields to `EndedTurn` and fill them
       in `_end` from `relay.terminal` (design D10).
 <!-- opsx:tdd:3.3:begin -->
@@ -141,7 +141,7 @@ The `testing` context has the full rules. It wins over any other test instructio
     - TC2: terminal {type:done, isError:true, failureKind:rate_limited, resetsAtIsFallback:true} → failure_kind RATE_LIMITED, resets_at None, fallback True
     - TC3: terminal with no failure keys, or failureKind 'unknown', or resetsAt true → the defaults (None, None, False)
 <!-- opsx:tdd:3.3:end -->
-- [ ] 3.4 In `tests/unit/test_chat_service.py`, add one test that `EndedTurn` carries the failure
+- [x] 3.4 In `tests/unit/test_chat_service.py`, add one test that `EndedTurn` carries the failure
       of an error terminal and of a failed done terminal, and the defaults for a plain error.
 
 ## 4. Checks
@@ -154,7 +154,7 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:phase-summary:4:end -->
 
 
-- [ ] 4.1 Run `uv sync --extra fastapi --group dev`, `uv run ruff check .`,
+- [x] 4.1 Run `uv sync --extra fastapi --group dev`, `uv run ruff check .`,
       `uv run ruff format --check .`, `uv run mypy src` and `uv run pytest tests/unit`; all pass.
       Use a `feat:` Conventional Commit, so release-please bumps the patch (`0.2.x`).
 

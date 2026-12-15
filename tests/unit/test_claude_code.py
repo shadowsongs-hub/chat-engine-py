@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from chat_engine.events import ContextCategories
+from chat_engine.events import NO_ENRICHMENT, ContextCategories
 from chat_engine.harnesses import claude_code
 from chat_engine.harnesses.base import (
     DriverFailure,
@@ -195,18 +195,26 @@ def test_session_missing_is_true_only_for_the_lost_session_text(
 
 
 @pytest.mark.parametrize(
-    ("value", "kind"),
+    ("value", "kind", "fallback"),
     [
-        ({"type": "result", "error": "authentication_failed"}, FailureKind.AUTH_FAILED),
-        ({"type": "result", "error": "rate_limit"}, FailureKind.QUOTA_EXHAUSTED),
-        ({"type": "assistant", "api_error_status": 429}, FailureKind.RATE_LIMITED),
-        ({"type": "result", "error": "other"}, None),
-        ({"type": "system", "error": "authentication_failed"}, None),
+        (
+            {"type": "result", "error": "authentication_failed"},
+            FailureKind.AUTH_FAILED,
+            False,
+        ),
+        ({"type": "result", "error": "rate_limit"}, FailureKind.QUOTA_EXHAUSTED, True),
+        (
+            {"type": "assistant", "api_error_status": 429},
+            FailureKind.RATE_LIMITED,
+            True,
+        ),
+        ({"type": "result", "error": "other"}, None, False),
+        ({"type": "system", "error": "authentication_failed"}, None, False),
     ],
     ids=["auth", "rate-limit-code", "bare-429", "plain", "non-chat-line"],
 )
 def test_failure_maps_the_result_line(
-    tmp_path: Path, value: dict[str, Any], kind: FailureKind | None
+    tmp_path: Path, value: dict[str, Any], kind: FailureKind | None, fallback: bool
 ) -> None:
     # TC5.
     failure = ClaudeCodeHarness().failure(value)
@@ -216,6 +224,123 @@ def test_failure_maps_the_result_line(
         return
     assert isinstance(failure, DriverFailure)
     assert failure.kind is kind
+    assert failure.resets_at_is_fallback is fallback
+
+
+def _rate_event(status: str, resets: object, limit_type: str) -> dict[str, Any]:
+    return {
+        "type": "rate_limit_event",
+        "rate_limit_info": {
+            "status": status,
+            "resetsAt": resets,
+            "rateLimitType": limit_type,
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    ("recorded", "value", "kind", "resets", "fallback"),
+    [
+        pytest.param(
+            [
+                _rate_event("rejected", 100, "five_hour"),
+                _rate_event("rejected", 200, "seven_day"),
+            ],
+            {"type": "result", "error": "rate_limit"},
+            FailureKind.QUOTA_EXHAUSTED,
+            200,
+            False,
+            id="latest-rejected",
+        ),
+        pytest.param(
+            [_rate_event("allowed", 150, "five_hour")],
+            {"type": "assistant", "api_error_status": 429},
+            FailureKind.RATE_LIMITED,
+            150,
+            False,
+            id="last-with-reset",
+        ),
+        pytest.param(
+            [],
+            {"type": "result", "error": "rate_limit"},
+            FailureKind.QUOTA_EXHAUSTED,
+            None,
+            True,
+            id="no-rate-limit-event",
+        ),
+        pytest.param(
+            [_rate_event("rejected", True, "five_hour")],
+            {"type": "result", "error": "rate_limit"},
+            FailureKind.QUOTA_EXHAUSTED,
+            None,
+            True,
+            id="bool-resets-at",
+        ),
+        pytest.param(
+            [_rate_event("rejected", float("nan"), "five_hour")],
+            {"type": "result", "error": "rate_limit"},
+            FailureKind.QUOTA_EXHAUSTED,
+            None,
+            True,
+            id="nan-resets-at",
+        ),
+        pytest.param(
+            [_rate_event("rejected", -1, "five_hour")],
+            {"type": "result", "error": "rate_limit"},
+            FailureKind.QUOTA_EXHAUSTED,
+            None,
+            True,
+            id="negative-resets-at",
+        ),
+        pytest.param(
+            [_rate_event("rejected", 5_000_000_000, "five_hour")],
+            {"type": "result", "error": "rate_limit"},
+            FailureKind.QUOTA_EXHAUSTED,
+            None,
+            True,
+            id="too-large-resets-at",
+        ),
+        pytest.param(
+            [],
+            {"type": "result", "error": "authentication_failed"},
+            FailureKind.AUTH_FAILED,
+            None,
+            False,
+            id="auth-keeps-defaults",
+        ),
+        pytest.param(
+            [],
+            {"type": "result", "result": "ok"},
+            None,
+            None,
+            False,
+            id="plain-result",
+        ),
+    ],
+)
+def test_the_claude_chat_parser_ladder_sets_the_reset_epoch(
+    tmp_path: Path,
+    recorded: list[dict[str, Any]],
+    value: dict[str, Any],
+    kind: FailureKind | None,
+    resets: int | None,
+    fallback: bool,
+) -> None:
+    parser = ClaudeCodeHarness().parse(tmp_path, NO_ENRICHMENT)
+    for line in recorded:
+        assert parser.decode(json.dumps(line)) is not None
+    decoded = parser.decode(json.dumps(value))
+    assert decoded is not None
+
+    failure = parser.failure(decoded)  # type: ignore[attr-defined]
+
+    if kind is None:
+        assert failure is None
+        return
+    assert failure is not None
+    assert failure.kind is kind
+    assert failure.resets_at == resets
+    assert failure.resets_at_is_fallback is fallback
 
 
 def test_context_categories_sum_the_used_rows_by_board_row() -> None:

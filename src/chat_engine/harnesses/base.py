@@ -11,11 +11,15 @@ import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from enum import StrEnum
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
-from chat_engine.events import ChatEvent, ContextCategories, ToolEventEnricher
+from chat_engine.events import (
+    ChatEvent,
+    ContextCategories,
+    FailureKind,
+    ToolEventEnricher,
+)
 
 #: The effort levels a harness model takes, in ascending order (copied from the source's
 #: ``EFFORTS``).
@@ -133,20 +137,6 @@ class HarnessRefusal(Exception):
         self.message = message
 
 
-class FailureKind(StrEnum):
-    """The typed failures every driver maps its harness's errors to."""
-
-    START_FAILED = (
-        "start_failed"  # the definition was not confirmed, or the process did not start
-    )
-    QUOTA_EXHAUSTED = "quota_exhausted"  # the account's usage quota is spent
-    RATE_LIMITED = "rate_limited"  # the harness answered 429 with no account telemetry
-    AUTH_FAILED = "auth_failed"  # the account is not signed in or not allowed
-    UPSTREAM_UNAVAILABLE = (
-        "upstream_unavailable"  # the provider endpoint is down or unreachable
-    )
-
-
 @dataclass(frozen=True)
 class DriverFailure:
     """One typed failure. ``message`` is the harness's own words, for humans only."""
@@ -196,6 +186,9 @@ class ChatStreamParser(Protocol):
 
     # An optional member ``call_boundary(value) -> CallBoundary | None`` marks the first line of
     # a new top-level model call. A parser without it enforces no ceiling.
+    # An optional member ``failure(value) -> DriverFailure | None`` maps one decoded line to a
+    # typed failure, statefully over the turn's earlier lines. The relay asks it first, else the
+    # driver's ``failure`` (design D5).
 
 
 class ChatHarness(Protocol):

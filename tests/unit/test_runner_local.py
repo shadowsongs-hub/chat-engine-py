@@ -19,7 +19,14 @@ from conftest import (
 
 from chat_engine.attachments import AttachmentRefused, ChatAttachment
 from chat_engine.events import DoneEvent, ErrorEvent, MetaEvent, TextEvent, ToolEvent
-from chat_engine.harnesses.base import ChatTurnSpec, HarnessRefusal, SurfaceCheck
+from chat_engine.harnesses.base import (
+    ChatTurnSpec,
+    DriverFailure,
+    FailureKind,
+    HarnessRefusal,
+    SurfaceCheck,
+)
+from chat_engine.harnesses.claude_stream import ClaudeStreamParser
 from chat_engine.runner import process
 from chat_engine.runner.local import LocalTurnRunner, TurnRequest, TurnStartRefused
 from chat_engine.runner.relay import ChatRelays, read_turn_state, turn_ended
@@ -401,3 +408,169 @@ def test_has_turn_reports_a_readable_state(tmp_path: Path) -> None:
     )
 
     assert runner.has_turn(tmp_path) is True
+
+
+_PARSER_FAILURES = {
+    "rate_limited": DriverFailure(kind=FailureKind.RATE_LIMITED),
+    "quota_exhausted": DriverFailure(
+        kind=FailureKind.QUOTA_EXHAUSTED,
+        resets_at=200,
+        resets_at_is_fallback=False,
+    ),
+}
+
+
+class _FailingParser(ClaudeStreamParser):
+    def failure(self, value: dict[str, Any]):
+        name = value.get("testFailure")
+        return None if name is None else _PARSER_FAILURES[name]
+
+
+class _FailingHarness(FakeHarness):
+    parser_failure = True
+
+    def parse(self, workspace: Path, enricher):
+        if self.parser_failure:
+            return _FailingParser(workspace, enricher)
+        return ClaudeStreamParser(workspace, enricher)
+
+    def failure(self, value: dict[str, Any]):
+        if value.get("harnessFailure") != "rate_limited":
+            return None
+        return DriverFailure(
+            kind=FailureKind.RATE_LIMITED,
+            resets_at=7,
+            resets_at_is_fallback=False,
+        )
+
+
+def _failing_harness(
+    tmp_path: Path, mode: str, *args: str, parser_failure: bool = True
+) -> _FailingHarness:
+    script = tmp_path / "fake_cli.py"
+    script.write_text(FAKE_CLI_SCRIPT)
+    harness = _FailingHarness(script, mode, *args)
+    harness.parser_failure = parser_failure
+    return harness
+
+
+_RATE_LINE = {"type": "assistant", "testFailure": "rate_limited"}
+_QUOTA_LINE = {"type": "assistant", "testFailure": "quota_exhausted"}
+
+
+@pytest.mark.parametrize(
+    (
+        "lines",
+        "mode",
+        "timeout_s",
+        "expected_type",
+        "expected_code",
+        "expected_kind",
+        "expected_resets",
+    ),
+    [
+        pytest.param(
+            [_RATE_LINE, _QUOTA_LINE],
+            "ndjson",
+            5.0,
+            ErrorEvent,
+            "exit",
+            FailureKind.QUOTA_EXHAUSTED,
+            200,
+            id="exit-error-keeps-latest-failure",
+        ),
+        pytest.param(
+            [
+                _RATE_LINE,
+                _QUOTA_LINE,
+                {
+                    "type": "result",
+                    "session_id": "sess-1",
+                    "result": "quota",
+                    "is_error": True,
+                },
+            ],
+            "ndjson",
+            5.0,
+            DoneEvent,
+            None,
+            FailureKind.QUOTA_EXHAUSTED,
+            200,
+            id="held-error-done-keeps-failure",
+        ),
+        pytest.param(
+            [
+                _RATE_LINE,
+                {
+                    "type": "result",
+                    "session_id": "sess-1",
+                    "result": "ok",
+                    "is_error": False,
+                },
+            ],
+            "ndjson",
+            5.0,
+            DoneEvent,
+            None,
+            None,
+            None,
+            id="successful-done-has-no-failure",
+        ),
+        pytest.param(
+            [_RATE_LINE],
+            "ndjson-sleep",
+            0.3,
+            ErrorEvent,
+            "timeout",
+            None,
+            None,
+            id="timeout-has-no-failure",
+        ),
+    ],
+)
+def test_the_terminal_event_carries_the_latest_failure_only_when_the_turn_failed(
+    tmp_path: Path,
+    lines: list[dict[str, Any]],
+    mode: str,
+    timeout_s: float,
+    expected_type: type,
+    expected_code: str | None,
+    expected_kind: FailureKind | None,
+    expected_resets: int | None,
+) -> None:
+    args: tuple[str, ...] = (_ndjson(tmp_path, lines),)
+    if mode == "ndjson-sleep":
+        args += ("5",)
+    harness = _failing_harness(tmp_path, mode, *args)
+
+    events = _collect(
+        LocalTurnRunner().run(harness, _request(tmp_path, timeout_s=timeout_s))
+    )
+
+    terminal = events[-1]
+    assert isinstance(terminal, expected_type)
+    assert terminal.failure_kind is expected_kind
+    assert terminal.resets_at == expected_resets
+    if isinstance(terminal, ErrorEvent):
+        assert terminal.code == expected_code
+    else:
+        assert terminal.session_id == "sess-1"
+
+
+def test_a_harness_failure_reaches_the_exit_error_when_the_parser_has_none(
+    tmp_path: Path,
+) -> None:
+    harness = _failing_harness(
+        tmp_path,
+        "ndjson",
+        _ndjson(tmp_path, [{"type": "assistant", "harnessFailure": "rate_limited"}]),
+        parser_failure=False,
+    )
+
+    events = _collect(LocalTurnRunner().run(harness, _request(tmp_path)))
+
+    terminal = events[-1]
+    assert isinstance(terminal, ErrorEvent)
+    assert terminal.code == "exit"
+    assert terminal.failure_kind is FailureKind.RATE_LIMITED
+    assert terminal.resets_at == 7

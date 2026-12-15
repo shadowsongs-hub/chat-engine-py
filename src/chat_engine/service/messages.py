@@ -9,7 +9,7 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
-from chat_engine.events import ContextCategories, TurnUsage
+from chat_engine.events import ContextCategories, FailureKind, TurnUsage
 
 
 def _utcnow() -> datetime:
@@ -83,6 +83,30 @@ def turn_usage_from_event(event: dict[str, object]) -> TurnUsage | None:
         context_window=_context_field(usage.get("contextWindow"), positive=True),
         context_categories=_context_categories_field(usage.get("contextCategories")),
     )
+
+
+def turn_failure_from_event(
+    event: dict[str, object],
+) -> tuple[FailureKind | None, int | None, bool]:
+    """The typed failure fields of a terminal wire event (design D10).
+
+    An unknown ``failureKind`` gives the defaults. ``resetsAt`` counts only as a non-bool int, and
+    ``resetsAtIsFallback`` only as a bool.
+    """
+    kind_value = event.get("failureKind")
+    if not isinstance(kind_value, str):
+        return None, None, False
+    try:
+        kind = FailureKind(kind_value)
+    except ValueError:
+        return None, None, False
+    resets = event.get("resetsAt")
+    resets_at = (
+        resets if isinstance(resets, int) and not isinstance(resets, bool) else None
+    )
+    fallback = event.get("resetsAtIsFallback")
+    resets_at_is_fallback = fallback if isinstance(fallback, bool) else False
+    return kind, resets_at, resets_at_is_fallback
 
 
 _RUN_ERROR_TEXT = "The run ended with an error."
