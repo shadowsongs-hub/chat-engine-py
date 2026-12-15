@@ -15,6 +15,7 @@ from chat_engine.events import (
     ContextCategories,
     DoneEvent,
     ErrorEvent,
+    FailureKind,
     LineSplitter,
     MetaEvent,
     QueuedEvent,
@@ -154,6 +155,65 @@ def test_to_json_line_is_one_json_object_with_a_trailing_newline(
 def test_to_json_line_keeps_non_ascii_text_unescaped() -> None:
     line = TextEvent(text="héllo").to_json_line()
     assert "héllo" in line
+
+
+@pytest.mark.parametrize(
+    ("event", "expected"),
+    [
+        pytest.param(
+            ErrorEvent(message="m", code="exit"),
+            {"type": "error", "message": "m", "code": "exit"},
+            id="error-failure-none",
+        ),
+        pytest.param(
+            ErrorEvent(
+                message="m",
+                code="exit",
+                resets_at=5,
+                resets_at_is_fallback=True,
+            ),
+            {"type": "error", "message": "m", "code": "exit"},
+            id="error-fields-without-kind-omitted",
+        ),
+        pytest.param(
+            ErrorEvent(
+                message="m",
+                failure_kind=FailureKind.QUOTA_EXHAUSTED,
+                resets_at=1765000000,
+            ),
+            {
+                "type": "error",
+                "message": "m",
+                "failureKind": "quota_exhausted",
+                "resetsAt": 1765000000,
+                "resetsAtIsFallback": False,
+            },
+            id="error-failure-set",
+        ),
+        pytest.param(
+            DoneEvent(
+                session_id="s",
+                result="r",
+                is_error=True,
+                failure_kind=FailureKind.RATE_LIMITED,
+                resets_at_is_fallback=True,
+            ),
+            {
+                "type": "done",
+                "sessionId": "s",
+                "result": "r",
+                "isError": True,
+                "failureKind": "rate_limited",
+                "resetsAtIsFallback": True,
+            },
+            id="done-failure-set-no-resets",
+        ),
+    ],
+)
+def test_failure_fields_serialize_by_the_omit_when_none_rule(
+    event: Any, expected: dict[str, object]
+) -> None:
+    assert event.to_dict() == expected
 
 
 def test_turn_usage_always_writes_context_categories_null_when_there_are_none() -> None:

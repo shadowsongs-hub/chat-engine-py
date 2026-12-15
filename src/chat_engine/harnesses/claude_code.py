@@ -8,11 +8,13 @@ first driver lookup.
 import asyncio
 import base64
 import json
+import math
 import os
 import signal
 import time
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -138,10 +140,88 @@ def result_failure(value: Mapping[str, Any]) -> DriverFailure | None:
     if error in AUTH_ERROR_CODES:
         return DriverFailure(kind=FailureKind.AUTH_FAILED, message=message)
     if error == "rate_limit":
-        return DriverFailure(kind=FailureKind.QUOTA_EXHAUSTED, message=message)
+        return DriverFailure(
+            kind=FailureKind.QUOTA_EXHAUSTED,
+            message=message,
+            resets_at_is_fallback=True,
+        )
     if value.get("api_error_status") == 429:
-        return DriverFailure(kind=FailureKind.RATE_LIMITED, message=message)
+        return DriverFailure(
+            kind=FailureKind.RATE_LIMITED,
+            message=message,
+            resets_at_is_fallback=True,
+        )
     return None
+
+
+#: The largest epoch a harness's reset may name (2100-01-01T00:00:00Z).
+MAX_PLAUSIBLE_RESET_EPOCH = 4_102_444_800
+
+
+def _valid_resets_at(value: object) -> int | None:
+    """A plausible reset epoch from a ``rate_limit_event``, or None (design D8)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value) or not 0 <= value < MAX_PLAUSIBLE_RESET_EPOCH:
+        return None
+    return int(value)
+
+
+class ClaudeChatParser(ClaudeStreamParser):
+    """The chat stream parser: the stream parser plus rate-limit reset tracking (design D8)."""
+
+    def __init__(self, workspace: Path, enricher: ToolEventEnricher) -> None:
+        super().__init__(workspace, enricher)
+        # Each rate_limit_event line's (rateLimitType, status, valid resetsAt), in stream order.
+        self._rate_limit_events: list[tuple[object, object, int | None]] = []
+
+    def decode(self, line: str) -> Mapping[str, Any] | None:
+        value = super().decode(line)
+        if value is not None and value.get("type") == "rate_limit_event":
+            info = value.get("rate_limit_info")
+            if isinstance(info, Mapping):
+                self._rate_limit_events.append(
+                    (
+                        info.get("rateLimitType"),
+                        info.get("status"),
+                        _valid_resets_at(info.get("resetsAt")),
+                    )
+                )
+        return value
+
+    def failure(self, value: Mapping[str, Any]) -> DriverFailure | None:
+        """The typed failure of one line, with the turn's rate-limit reset when known."""
+        failure = result_failure(value)
+        if failure is None:
+            return None
+        if failure.kind not in (
+            FailureKind.QUOTA_EXHAUSTED,
+            FailureKind.RATE_LIMITED,
+        ):
+            return failure
+        resets_at = self._resets_at()
+        return replace(
+            failure,
+            resets_at=resets_at,
+            resets_at_is_fallback=resets_at is None,
+        )
+
+    def _resets_at(self) -> int | None:
+        """The reset epoch from the recorded rate_limit_event lines (design D8)."""
+        latest_by_type: dict[object, tuple[object, int | None]] = {}
+        for rate_type, status, resets_at in self._rate_limit_events:
+            latest_by_type[rate_type] = (status, resets_at)
+        rejected = [
+            resets_at
+            for status, resets_at in latest_by_type.values()
+            if status == "rejected" and resets_at is not None
+        ]
+        if rejected:
+            return max(rejected)
+        for _, _, resets_at in reversed(self._rate_limit_events):
+            if resets_at is not None:
+                return resets_at
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -382,7 +462,7 @@ class ClaudeCodeHarness:
         return claude_child_env(env)
 
     def parse(self, workspace: Path, enricher: ToolEventEnricher) -> ChatStreamParser:
-        return ClaudeStreamParser(workspace, enricher)
+        return ClaudeChatParser(workspace, enricher)
 
     def verify(self, value: Mapping[str, Any]) -> InitVerdict:
         return InitVerdict(

@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -26,6 +27,7 @@ from chat_engine.harnesses.agy import (
 )
 from chat_engine.harnesses.base import (
     ChatTurnSpec,
+    FailureKind,
     HarnessRefusal,
     StoredImage,
     SurfaceCheck,
@@ -349,6 +351,102 @@ def test_an_error_result_carries_its_error_text(tmp_path: Path) -> None:
 
     assert isinstance(done, DoneEvent)
     assert (done.is_error, done.result) == (True, error)
+
+
+QUOTA_LINE = "Individual quota reached. Resets in 1h2m3s"
+NAMED_RESET = int(datetime.strptime("December 20, 2026", "%B %d, %Y").timestamp())
+
+
+@pytest.mark.parametrize(
+    ("non_json", "value", "expected"),
+    [
+        pytest.param(
+            [QUOTA_LINE],
+            {"event": "result", "result": {"status": "ERROR"}},
+            (FailureKind.QUOTA_EXHAUSTED, 4723, False, QUOTA_LINE),
+            id="quota-countdown",
+        ),
+        pytest.param(
+            [],
+            {
+                "event": "result",
+                "result": {
+                    "status": "ERROR",
+                    "error": "Baseline model quota reached, refresh on December 20, 2026",
+                },
+            },
+            (
+                FailureKind.QUOTA_EXHAUSTED,
+                NAMED_RESET,
+                False,
+                "Baseline model quota reached, refresh on December 20, 2026",
+            ),
+            id="quota-named-reset",
+        ),
+        pytest.param(
+            [],
+            {
+                "event": "result",
+                "result": {
+                    "status": "ERROR",
+                    "error": "Baseline model quota reached",
+                },
+            },
+            (FailureKind.QUOTA_EXHAUSTED, None, True, "Baseline model quota reached"),
+            id="quota-no-reset",
+        ),
+        pytest.param(
+            ["RESOURCE_EXHAUSTED"],
+            {"event": "result", "result": {"status": "ERROR"}},
+            (FailureKind.RATE_LIMITED, None, True, "RESOURCE_EXHAUSTED"),
+            id="rate-upper-line",
+        ),
+        pytest.param(
+            [],
+            {
+                "event": "result",
+                "result": {"status": "ERROR", "error": "429 Too Many Requests"},
+            },
+            (FailureKind.RATE_LIMITED, None, True, "429 Too Many Requests"),
+            id="rate-429-error",
+        ),
+        pytest.param(
+            [QUOTA_LINE],
+            {"event": "result", "result": {"status": "SUCCESS"}},
+            None,
+            id="success-is-not-a-failure",
+        ),
+        pytest.param(
+            [QUOTA_LINE],
+            {"event": "step_update", "step_update": {"step_type": "agent_response"}},
+            None,
+            id="step-update-is-not-a-failure",
+        ),
+    ],
+)
+def test_the_agy_parser_failure_maps_quota_and_rate_limit(
+    tmp_path: Path,
+    non_json: list[str],
+    value: dict[str, Any],
+    expected: tuple[FailureKind, int | None, bool, str] | None,
+) -> None:
+    parser = AgyChatParser(tmp_path, Enricher(), clock=lambda: 1000.0)
+    for line in non_json:
+        assert parser.decode(line) is None
+    decoded = parser.decode(json.dumps(value))
+    assert decoded is not None
+
+    failure = parser.failure(decoded)
+
+    if expected is None:
+        assert failure is None
+        return
+    kind, resets, fallback, message = expected
+    assert failure is not None
+    assert failure.kind is kind
+    assert failure.resets_at == resets
+    assert failure.resets_at_is_fallback is fallback
+    assert failure.message == message
 
 
 def test_verify_uses_the_session_marker(tmp_path: Path) -> None:

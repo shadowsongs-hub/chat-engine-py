@@ -10,6 +10,7 @@ import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Literal, Protocol, TypeAlias
 
 ChatErrorCode: TypeAlias = Literal[
@@ -19,6 +20,38 @@ ChatErrorCode: TypeAlias = Literal[
     "exit",
     "interrupted",
 ]
+
+
+class FailureKind(StrEnum):
+    """The typed failures every driver maps its harness's errors to."""
+
+    START_FAILED = (
+        "start_failed"  # the definition was not confirmed, or the process did not start
+    )
+    QUOTA_EXHAUSTED = "quota_exhausted"  # the account's usage quota is spent
+    RATE_LIMITED = "rate_limited"  # the harness answered 429 with no account telemetry
+    AUTH_FAILED = "auth_failed"  # the account is not signed in or not allowed
+    UPSTREAM_UNAVAILABLE = (
+        "upstream_unavailable"  # the provider endpoint is down or unreachable
+    )
+
+
+def _failure_fields(
+    failure_kind: FailureKind | None,
+    resets_at: int | None,
+    resets_at_is_fallback: bool,
+) -> dict[str, object]:
+    """The optional failure wire keys: none when failure_kind is None (design D2)."""
+    if failure_kind is None:
+        return {}
+    fields: dict[str, object] = {
+        "failureKind": failure_kind.value,
+        "resetsAtIsFallback": resets_at_is_fallback,
+    }
+    if resets_at is not None:
+        fields["resetsAt"] = resets_at
+    return fields
+
 
 # Error codes on the product stream share the contract's shape, but an app may add its own.
 _ERROR_CODE_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -223,6 +256,9 @@ class DoneEvent(_WireEvent):
     is_error: bool
     usage: TurnUsage | None = None
     ceiling: CeilingStop | None = None
+    failure_kind: FailureKind | None = None
+    resets_at: int | None = None
+    resets_at_is_fallback: bool = False
 
     def to_dict(self) -> dict[str, object]:
         event: dict[str, object] = {
@@ -235,6 +271,11 @@ class DoneEvent(_WireEvent):
             event["usage"] = self.usage.to_dict()
         if self.ceiling is not None:
             event["ceiling"] = self.ceiling.to_dict()
+        event.update(
+            _failure_fields(
+                self.failure_kind, self.resets_at, self.resets_at_is_fallback
+            )
+        )
         return event
 
 
@@ -248,6 +289,9 @@ class ErrorEvent(_WireEvent):
 
     message: str
     code: str | None = None
+    failure_kind: FailureKind | None = None
+    resets_at: int | None = None
+    resets_at_is_fallback: bool = False
 
     def __post_init__(self) -> None:
         if self.code is not None and not _ERROR_CODE_PATTERN.fullmatch(self.code):
@@ -259,6 +303,11 @@ class ErrorEvent(_WireEvent):
         event: dict[str, object] = {"type": "error", "message": self.message}
         if self.code is not None:
             event["code"] = self.code
+        event.update(
+            _failure_fields(
+                self.failure_kind, self.resets_at, self.resets_at_is_fallback
+            )
+        )
         return event
 
 

@@ -377,12 +377,13 @@ RESET_EPOCH = int(datetime.fromisoformat("2026-12-11T00:00:00+00:00").timestamp(
 
 
 @pytest.mark.parametrize(
-    ("line", "kind", "resets"),
+    ("line", "kind", "resets", "fallback"),
     [
         pytest.param(
             _line("error", error={"message": "AuthenticationError: no token"}),
             FailureKind.AUTH_FAILED,
             None,
+            False,
             id="auth",
         ),
         pytest.param(
@@ -392,21 +393,31 @@ RESET_EPOCH = int(datetime.fromisoformat("2026-12-11T00:00:00+00:00").timestamp(
             ),
             FailureKind.QUOTA_EXHAUSTED,
             RESET_EPOCH,
+            False,
             id="quota",
         ),
         pytest.param(
             _line("error", error={"message": "Too Many Requests"}),
             FailureKind.RATE_LIMITED,
             None,
+            True,
             id="rate",
         ),
         pytest.param(
-            _line("text", {"text": "Too Many Requests"}), None, None, id="text"
+            _line("text", {"text": "Too Many Requests"}),
+            None,
+            None,
+            False,
+            id="text",
         ),
     ],
 )
 def test_failure_classifies_error_lines(
-    tmp_path: Path, line: str, kind: FailureKind | None, resets: int | None
+    tmp_path: Path,
+    line: str,
+    kind: FailureKind | None,
+    resets: int | None,
+    fallback: bool,
 ) -> None:
     # TC12.
     harness = OpencodeChatHarness()
@@ -420,6 +431,7 @@ def test_failure_classifies_error_lines(
     assert failure is not None
     assert failure.kind == kind
     assert failure.resets_at == resets
+    assert failure.resets_at_is_fallback is fallback
 
 
 def test_no_session_is_missing_and_no_transcript(tmp_path: Path) -> None:

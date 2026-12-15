@@ -15,7 +15,7 @@ import signal
 import time
 from collections.abc import AsyncGenerator, Callable
 from contextlib import suppress
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +32,7 @@ from chat_engine.events import (
 )
 from chat_engine.harnesses.base import (
     ChatHarness,
+    DriverFailure,
     SurfaceCheck,
     driver_failure,
 )
@@ -206,6 +207,30 @@ def _verdict_of(parser: object, harness: ChatHarness, value: Any) -> Any:
     return verify(value)
 
 
+def _failure_of(
+    parser: object, harness: ChatHarness, value: Any
+) -> DriverFailure | None:
+    """The typed failure of one line: the parser's ``failure`` when it has one, else the driver's."""
+    parser_failure = getattr(parser, "failure", None)
+    if parser_failure is not None:
+        return parser_failure(value)
+    return driver_failure(harness, value)
+
+
+def _attach_failure(
+    event: DoneEvent | ErrorEvent, failure: DriverFailure | None
+) -> DoneEvent | ErrorEvent:
+    """Attach a failure's typed fields (never its message) to a terminal event (design D7)."""
+    if failure is None:
+        return event
+    return replace(
+        event,
+        failure_kind=failure.kind,
+        resets_at=failure.resets_at,
+        resets_at_is_fallback=failure.resets_at_is_fallback,
+    )
+
+
 def _check_surface_line(
     verdict: Any, error: Callable[[list[str], list[str]], str | None]
 ) -> tuple[bool, str | None]:
@@ -264,8 +289,8 @@ class _Turn:
         # init line.
         self.surface_line: str | None = None
         self.ended_before_init = False
-        # The first typed failure of the turn's lines, logged once at the end.
-        self.failure: Any = None
+        # The latest typed failure of the turn's lines, logged once at the end.
+        self.failure: DriverFailure | None = None
         self.failure_session: object = None
         # The ceiling the turn stopped at, and one warning when the driver offers no boundary.
         self.ceiling_stop: CeilingStop | None = None
@@ -335,8 +360,9 @@ class _Turn:
             value = self.parser.decode(line)
             if value is None:
                 continue
-            if self.failure is None:
-                self.failure = driver_failure(self.harness, value)
+            failure = _failure_of(self.parser, self.harness, value)
+            if failure is not None:
+                self.failure = failure
                 self.failure_session = value.get("session_id")
             if self.surface is not None and not self.surface_checked:
                 verdict = _verdict_of(self.parser, self.harness, value)
@@ -423,6 +449,8 @@ class _Turn:
                 ceiling=self.ceiling_stop,
             )
         if self.pending_done is not None:
+            if self.pending_done.is_error:
+                return _attach_failure(self.pending_done, self.failure)
             return self.pending_done
         if returncode >= 0:
             status = f"code {returncode}"
@@ -430,7 +458,10 @@ class _Turn:
             status = f"signal {_signal_name(-returncode)}"
         tail = stderr[-STDERR_SHOWN_CHARS:].strip()
         message = f"{self.harness.label} exited with {status} before it finished."
-        return ErrorEvent(code="exit", message=f"{message} {tail}" if tail else message)
+        return _attach_failure(
+            ErrorEvent(code="exit", message=f"{message} {tail}" if tail else message),
+            self.failure,
+        )
 
 
 def _log_failed_turn(

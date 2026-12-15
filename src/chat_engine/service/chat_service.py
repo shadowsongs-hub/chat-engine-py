@@ -24,9 +24,19 @@ from uuid import uuid4
 from loguru import logger
 
 from chat_engine.attachments import ATTACHMENT_EXTENSIONS, ChatAttachment
-from chat_engine.events import ActionEvent, ActionResultEvent, QueuedEvent, TurnUsage
+from chat_engine.events import (
+    ActionEvent,
+    ActionResultEvent,
+    FailureKind,
+    QueuedEvent,
+    TurnUsage,
+)
 from chat_engine.harnesses import CLAUDE_CODE_HARNESS
-from chat_engine.service.messages import TurnMessages, turn_usage_from_event
+from chat_engine.service.messages import (
+    TurnMessages,
+    turn_failure_from_event,
+    turn_usage_from_event,
+)
 from chat_engine.service.queue import ChatQueue, QueuedMessage, join_queued
 from chat_engine.service.turns import (
     FORGET_CHAT_AFTER_S,
@@ -120,6 +130,10 @@ class EndedTurn:
     usage: TurnUsage | None
     # The code of the error the turn ended with, or ``None`` (a lost turn is ``lost_code``).
     error_code: str | None = None
+    # The typed failure fields of the terminal event, when it carried one (design D10).
+    failure_kind: FailureKind | None = None
+    resets_at: int | None = None
+    resets_at_is_fallback: bool = False
     # The turn's terminal event was a ``done``, whatever its ``isError``.
     done_seen: bool = False
     # The scope the turn was sent to, and the context of the request in use.
@@ -1196,6 +1210,11 @@ class ChatService:
         if relay.ended:
             return
         relay.ended = True
+        failure_kind, resets_at, resets_at_is_fallback = (
+            turn_failure_from_event(relay.terminal)
+            if relay.terminal is not None
+            else (None, None, False)
+        )
         ended = EndedTurn(
             chat_id=handle.chat_id,
             turn_id=handle.record.turn_id,
@@ -1204,6 +1223,9 @@ class ChatService:
             session_id=relay.session,
             usage=relay.usage,
             error_code=relay.failure.code if relay.failure is not None else None,
+            failure_kind=failure_kind,
+            resets_at=resets_at,
+            resets_at_is_fallback=resets_at_is_fallback,
             done_seen=relay.done_seen,
             scope=handle.scope,
             context=relay.request.context,
