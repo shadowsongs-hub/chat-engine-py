@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.2](https://github.com/shadowsongs-hub/chat-engine-py/compare/chat-engine-py-v0.2.1...chat-engine-py-v0.2.2) (2026-12-15)
+
+
+### Features
+
+* **chat-engine:** propagate structured DriverFailure on terminal events and EndedTurn ([ddc9fe1](https://github.com/shadowsongs-hub/chat-engine-py/commit/ddc9fe19e7305b4dc12793a748d44e4799da4e99))
+* **chat-engine:** propagate structured DriverFailure on terminal events and EndedTurn (HARN-4014) ([34d784a](https://github.com/shadowsongs-hub/chat-engine-py/commit/34d784ac89d30a3460a5ef56b8930dee2d12e3ea))
+* **harnesses:** add FailureKind.UPSTREAM_UNAVAILABLE ([2de2120](https://github.com/shadowsongs-hub/chat-engine-py/commit/2de212094833e19eecfc03e2eee51a0103e061a1))
+* **harnesses:** add FailureKind.UPSTREAM_UNAVAILABLE (HARN-3909) ([5741f38](https://github.com/shadowsongs-hub/chat-engine-py/commit/5741f38338fe072acf7333b9257bd162251f0f32))
+
+
+### Documentation
+
+* **specs:** plan add-upstream-unavailable-failure-kind (HARN-3909) ([cb8b843](https://github.com/shadowsongs-hub/chat-engine-py/commit/cb8b8439c663b8d8618b96005c97d0f04330f468))
+* **specs:** plan propagate-driver-failure-on-terminal (HARN-4014) ([c663d37](https://github.com/shadowsongs-hub/chat-engine-py/commit/c663d37bead22f95d79cfde1e4d4853b455b12bf))
+* **specs:** plan remove-conductor-review-workflow (HARN-3641) ([21eace7](https://github.com/shadowsongs-hub/chat-engine-py/commit/21eace789acde1ce487ad460662bce0908809153))
+
 ## [0.2.1](https://github.com/shadowsongs-hub/chat-engine-py/compare/chat-engine-py-v0.2.0...chat-engine-py-v0.2.1) (2026-12-13)
 
 
