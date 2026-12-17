@@ -36,7 +36,7 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:phase-summary:1:end -->
 
 
-- [ ] 1.1 Delete `conformance/.npmrc` and regenerate `conformance/package-lock.json` from
+- [x] 1.1 Delete `conformance/.npmrc` and regenerate `conformance/package-lock.json` from
       public npm, with `conformance/package.json` unchanged (design D4).
 <!-- opsx:tdd:1.1:begin -->
   - **Input**: rm conformance/.npmrc; cd conformance && env -u NPM_TOKEN -u NODE_AUTH_TOKEN npm install --package-lock-only --ignore-scripts --registry=https://registry.npmjs.org; then rm -rf node_modules && env -u NPM_TOKEN npm ci --ignore-scripts
