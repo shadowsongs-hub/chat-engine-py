@@ -72,7 +72,7 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:tdd:2.1:end -->
 - [x] 2.2 Scrub `AGENTS.md` lines 18 and 21 and add the guard bullet under *Code & Testing
       Conventions* (design D6).
-- [ ] 2.3 Remove the `.agentic-beacon` lines and the tool-named block markers from
+- [x] 2.3 Remove the `.agentic-beacon` lines and the tool-named block markers from
       `.gitignore`; keep the `.claude/` and `.opencode/` lines under a neutral comment
       (design D6).
 
