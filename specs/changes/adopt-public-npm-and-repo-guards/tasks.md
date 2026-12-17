@@ -62,7 +62,7 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:phase-summary:2:end -->
 
 
-- [ ] 2.1 Add `.github/workflows/repo-guards.yml` copied from `shadowsongs-hub/ui`, with
+- [x] 2.1 Add `.github/workflows/repo-guards.yml` copied from `shadowsongs-hub/ui`, with
       `specs/` and `CHANGELOG.md` added to `ignore-paths` and one header line saying why
       (design D1, D2, D3).
 <!-- opsx:tdd:2.1:begin -->
