@@ -44,10 +44,6 @@ jobs:
 
   chat-conformance:
     runs-on: ubuntu-latest
-    # Same-repo PRs only: skips fork PRs that cannot access NPM_TOKEN.
-    if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
     env:
@@ -70,16 +66,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          # Private @shadowsongs-hub packages live on GitHub Packages.
-          registry-url: https://npm.pkg.github.com
-          scope: "@shadowsongs-hub"
 
       - name: Install the chat-conformance bin
         working-directory: conformance
-        env:
-          # Read-only read:packages token; only runs on same-repo branches (never fork PRs).
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm ci --ignore-scripts
 
       - name: Run chat conformance

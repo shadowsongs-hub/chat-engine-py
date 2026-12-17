@@ -43,7 +43,7 @@ The `testing` context has the full rules. It wins over any other test instructio
   - **Expected Output**: package-lock.json chat-contract entry has resolved https://registry.npmjs.org/@shadowsongs-hub/chat-contract/-/chat-contract-0.18.0.tgz and integrity sha512-v3icJB3k...ni+cQ==; npm ci exits 0; git grep npm.pkg.github.com -- conformance prints nothing
   - **Validation**: npm ci exit 0 without a token; git diff shows package.json unchanged
 <!-- opsx:tdd:1.1:end -->
-- [ ] 1.2 Edit the `chat-conformance` job in `.github/workflows/ci.yml`: remove the fork-PR
+- [x] 1.2 Edit the `chat-conformance` job in `.github/workflows/ci.yml`: remove the fork-PR
       `if:` and its comment, the `registry-url`/`scope` inputs and their comment, and the
       `NPM_TOKEN`/`NODE_AUTH_TOKEN` env block and its comment (design D5).
 <!-- opsx:tdd:1.2:begin -->
