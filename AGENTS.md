@@ -15,10 +15,10 @@ for interactive agent chat.
 3. **Public-ready source & git history:** Never hardcode internal IP addresses, private PyPI
    URLs, homelab hostnames, or credentials in source files, tests, docs, or configs.
 4. **Interactive chat only:** Autonomous workflow launchers (`LaunchDriver`), config stores,
-   and Conductor-specific roles/guards stay in `agentic-conductor`, never here.
+   and Conductor-specific roles/guards stay in the consuming orchestration application, never here.
 5. **Wire contract fidelity:** Event shapes, routes, error bodies, and attachment limits must
    conform to `@shadowsongs-hub/chat-contract` (`chat-turn.openapi.json`).
-6. **Specs folder naming:** Store design/change specs under `specs/` (never `openspec/`).
+6. **Specs folder naming:** Store design/change specs under `specs/`.
 
 ## Code & Testing Conventions
 
@@ -26,6 +26,7 @@ for interactive agent chat.
 - `loguru` for logging (never stdlib `logging`).
 - `@dataclass(frozen=True)` for internal carriers; `pydantic` for external payloads.
 - Conventional Commits (drives `release-please`).
+- CI runs `public-repo-hygiene` (`.github/workflows/repo-guards.yml`); `specs/` and `CHANGELOG.md` are excluded. Never commit internal hostnames, IPs, ticket ids or private registry URLs elsewhere.
 - Keep `[fastapi]` optional: importing `chat_engine.events`, `chat_engine.harnesses`, or
   `chat_engine.runner` must never require FastAPI at import time.
 

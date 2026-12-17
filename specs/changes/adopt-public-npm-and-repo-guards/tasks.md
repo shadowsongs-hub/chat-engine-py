@@ -70,7 +70,7 @@ The `testing` context has the full rules. It wins over any other test instructio
   - **Expected Output**: Only differences: the added header line and the two added ignore-paths lines (specs/, CHANGELOG.md)
   - **Validation**: diff shows exactly those additions; YAML parses
 <!-- opsx:tdd:2.1:end -->
-- [ ] 2.2 Scrub `AGENTS.md` lines 18 and 21 and add the guard bullet under *Code & Testing
+- [x] 2.2 Scrub `AGENTS.md` lines 18 and 21 and add the guard bullet under *Code & Testing
       Conventions* (design D6).
 - [ ] 2.3 Remove the `.agentic-beacon` lines and the tool-named block markers from
       `.gitignore`; keep the `.claude/` and `.opencode/` lines under a neutral comment
