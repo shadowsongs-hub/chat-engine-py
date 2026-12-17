@@ -86,7 +86,7 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:phase-summary:3:end -->
 
 
-- [ ] 3.1 Run `public-repo-hygiene` `hygiene.py` from `gh-actions-commons` locally with the
+- [x] 3.1 Run `public-repo-hygiene` `hygiene.py` from `gh-actions-commons` locally with the
       exact `ignore-paths` and `extra-patterns` of `repo-guards.yml`; it reports 0 findings.
       Run `release-please-lint` `lint.py`; it passes. Quote both outputs in the PR body.
 <!-- opsx:tdd:3.1:begin -->
