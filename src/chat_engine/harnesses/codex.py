@@ -540,6 +540,9 @@ class CodexChatHarness:
             )
         allowed = turn.allowed_tools
         argv = ["codex", "exec"]
+        # --add-dir goes before ``resume``: codex 0.179.0 rejects it after the session id.
+        for directory in turn.add_dirs:
+            argv += ["--add-dir", str(directory)]
         if turn.session_id:
             argv += ["resume", turn.session_id]
         argv += ["--json", "--skip-git-repo-check", "--ignore-user-config"]
@@ -547,8 +550,6 @@ class CodexChatHarness:
         argv += ["-m", turn.model]
         if turn.effort:
             argv += ["-c", f"model_reasoning_effort={_toml_value(turn.effort)}"]
-        for directory in turn.add_dirs:
-            argv += ["--add-dir", str(directory)]
         if turn.system_prompt is not None:
             argv += [
                 "-c",

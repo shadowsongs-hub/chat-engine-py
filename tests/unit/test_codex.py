@@ -171,6 +171,22 @@ def test_argv_resumes_and_leaves_out_unset_overrides(tmp_path: Path) -> None:
     assert not any(arg.startswith("developer_instructions=") for arg in argv)
 
 
+def test_argv_puts_add_dirs_before_resume(tmp_path: Path) -> None:
+    # codex 0.179.0 rejects --add-dir after ``resume <id>``: each goes after exec, before resume.
+    session = "11111111-2222-4333-8444-555555555555"
+    dirs = (tmp_path / "one", tmp_path / "two")
+    spec = _spec(tmp_path, session_id=session, add_dirs=dirs)
+
+    argv = CodexChatHarness().argv(spec)
+
+    resume = argv.index("resume")
+    positions = [i for i, arg in enumerate(argv) if arg == "--add-dir"]
+    assert len(positions) == 2
+    assert all(argv.index("exec") < i < resume for i in positions)
+    assert [argv[i + 1] for i in positions] == [str(d) for d in dirs]
+    assert argv[resume + 1] == session
+
+
 def test_a_restricted_surface_sets_enabled_tools_and_the_guard(tmp_path: Path) -> None:
     # TC3 (D5, D6): the app's tool is enabled, the built-in Bash is not an MCP tool, and the guard
     # hook fails closed for every tool.
