@@ -391,6 +391,71 @@ def test_the_parser_maps_item_variants(tmp_path: Path) -> None:
     assert quiet == []
 
 
+def test_the_parser_treats_a_status_less_tool_call_result_as_non_error(
+    tmp_path: Path,
+) -> None:
+    # D9: Codex 0.179.0 emits tool_call item.started/item.completed with no status or error.
+    parser = CodexChatParser(tmp_path, Plain(), model=PRICED)
+
+    events = _drive(
+        parser,
+        [
+            _line(
+                "item.started",
+                item={
+                    "id": "c1",
+                    "type": "tool_call",
+                    "tool": "exec",
+                    "arguments": {"cmd": "ls"},
+                },
+            ),
+            _line(
+                "item.completed",
+                item={"id": "c1", "type": "tool_call", "tool": "exec"},
+            ),
+        ],
+    )
+
+    assert events == [
+        ToolEvent(id="c1", name="exec"),
+        ToolResultEvent(id="c1", is_error=False, result_chars=0),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("item", "expected"),
+    [
+        pytest.param(
+            {"id": "c1", "type": "tool_call", "tool": "exec", "status": "failed"},
+            ToolResultEvent(id="c1", is_error=True, result_chars=0),
+            id="failed-status",
+        ),
+        pytest.param(
+            {
+                "id": "c1",
+                "type": "tool_call",
+                "tool": "exec",
+                "error": {"message": "boom"},
+            },
+            ToolResultEvent(id="c1", is_error=True, result_chars=4),
+            id="error-message",
+        ),
+    ],
+)
+def test_the_parser_reports_a_tool_call_error(
+    tmp_path: Path, item: dict[str, Any], expected: ToolResultEvent
+) -> None:
+    # D9: an explicit failed status or error makes a tool_call result an error.
+    parser = CodexChatParser(tmp_path, Plain(), model=PRICED)
+
+    events = _drive(parser, [_line("item.completed", item=item)])
+
+    assert events == [
+        ToolEvent(id="c1", name="exec"),
+        expected,
+    ]
+
+
 def test_a_terminal_failure_ends_the_turn_once(tmp_path: Path) -> None:
     # TC8 (D9): turn.failed is the error terminal; a later terminal line is dropped.
     parser = CodexChatParser(tmp_path, Plain(), model=PRICED)

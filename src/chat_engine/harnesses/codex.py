@@ -267,7 +267,18 @@ def _tool_result(item: Mapping[str, Any]) -> tuple[bool, str]:
             if isinstance(block, dict) and block.get("type") == "text"
         ]
         return False, "".join(texts)
-    return status != "completed", ""
+    raw_error = item.get("error")
+    error_map = _mapping(raw_error)
+    if error_map:
+        return True, _message(error_map.get("message"))
+    message = _message(raw_error)
+    if message:
+        return True, message
+    # Every remaining type that reaches here (for example tool_call, file_change or web_search)
+    # treats a missing status with no error as a non-error: completed tool_call items omit it.
+    if status is not None and status != "completed":
+        return True, ""
+    return False, ""
 
 
 def _reset_epoch(text: str, now: datetime) -> int | None:
