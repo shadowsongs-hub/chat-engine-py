@@ -40,7 +40,7 @@ mocks the process or feeds recorded JSONL lines.
 <!-- opsx:phase-summary:1:end -->
 
 
-- [ ] 1.1 In `src/chat_engine/harnesses/pricing.py`, add `CODEX_PRICES: dict[str, ModelPrice]`
+- [x] 1.1 In `src/chat_engine/harnesses/pricing.py`, add `CODEX_PRICES: dict[str, ModelPrice]`
       and `codex_turn_cost(model: str, usage: Mapping[str, Any]) -> float | None` (design D14).
       Reuse `Rates`/`ModelPrice`. Leave `PRICES`, `call_cost` and `TurnCostMeter` unchanged.
       Fill the rates from OpenAI's official API pricing page, standard tier, for the
@@ -68,7 +68,7 @@ mocks the process or feeds recorded JSONL lines.
 <!-- opsx:phase-summary:2:end -->
 
 
-- [ ] 2.1 Create `src/chat_engine/harnesses/codex.py` with `CodexChatHarness` (name
+- [x] 2.1 Create `src/chat_engine/harnesses/codex.py` with `CodexChatHarness` (name
       `CODEX_HARNESS`, label `codex`, `cache_profile = None`, injectable `clock`) and its
       module-level registration (design D1). Implement `argv` (D2, D3, D5, D6, R2): the
       `exec`/`exec resume <id>` form, the bypass flags, `--ignore-user-config`,
@@ -77,15 +77,15 @@ mocks the process or feeds recorded JSONL lines.
       `harness_config_invalid` (a server with no command, conflicting env values, or an
       argument over 120 000 bytes) and `harness_guard_required`. `argv` writes the
       `_WorkspaceRecord` (model, servers, allowed MCP names, requested session).
-- [ ] 2.2 In the same module, implement `stdin` (D7: the message, then one
+- [x] 2.2 In the same module, implement `stdin` (D7: the message, then one
       `Attached image: <path>. Open it with your file tool.` line per image, UTF-8), `env` (D4:
       the MCP servers' env values merged into the child env), `parse` (pops the record),
       `verify`, `surface_for`, `session_missing` (D11), `transcript`, `context_categories`
       (D8), and `failure` (D10, with the reset-time parse against `clock`).
-- [ ] 2.3 In the same module, implement `CodexChatParser`: `decode`, `verify` (D11), `events`
+- [x] 2.3 In the same module, implement `CodexChatParser`: `decode`, `verify` (D11), `events`
       (the D9 table), `call_boundary` and `turn_usage` (D12, with `cost_usd` from
       `codex_turn_cost`). Expose `session_id`, as the relay reads it on a ceiling stop.
-- [ ] 2.4 Extend `tests/unit/test_codex.py` (created in 1.1), modelled on `tests/unit/test_opencode.py`: pure calls
+- [x] 2.4 Extend `tests/unit/test_codex.py` (created in 1.1), modelled on `tests/unit/test_opencode.py`: pure calls
       and recorded JSONL lines, no subprocess. Cover the TCs of this phase. Use `parametrize`
       rows for the argv variants and the failure texts instead of one function each.
 <!-- opsx:tdd:2.4:begin -->
@@ -117,11 +117,11 @@ mocks the process or feeds recorded JSONL lines.
 <!-- opsx:phase-summary:3:end -->
 
 
-- [ ] 3.1 In `src/chat_engine/harnesses/registry.py`, add `CODEX_HARNESS = "codex"` beside
+- [x] 3.1 In `src/chat_engine/harnesses/registry.py`, add `CODEX_HARNESS = "codex"` beside
       `OPENCODE_HARNESS` and import `chat_engine.harnesses.codex` in `_load_builtin_drivers`.
       Export `CODEX_HARNESS` from `src/chat_engine/harnesses/__init__.py` and add it to
       `__all__` (design D15).
-- [ ] 3.2 Extend `tests/unit/test_harness_base.py` (design D16): the lazy-load test at line 126
+- [x] 3.2 Extend `tests/unit/test_harness_base.py` (design D16): the lazy-load test at line 126
       and `test_the_built_in_drivers_are_registered` gain `codex`. Turn the opencode lookup test
       into a `parametrize` over `opencode` and `codex`.
 <!-- opsx:tdd:3.2:begin -->
@@ -143,9 +143,9 @@ mocks the process or feeds recorded JSONL lines.
 <!-- opsx:phase-summary:4:end -->
 
 
-- [ ] 4.1 In `src/chat_engine/harnesses/probers.py`, add `CodexProber` with `login` (`codex
+- [x] 4.1 In `src/chat_engine/harnesses/probers.py`, add `CodexProber` with `login` (`codex
       login status`) and `models` (`codex debug models`), per design D13. No account key.
-- [ ] 4.2 Extend `tests/unit/test_probers.py` with `CodexProber` cases. Reuse its fake
+- [x] 4.2 Extend `tests/unit/test_probers.py` with `CodexProber` cases. Reuse its fake
       `ProbeRunner` helper, and use `parametrize` rows for the login outcomes.
 <!-- opsx:tdd:4.2:begin -->
   - **Input**: uv run pytest tests/unit/test_probers.py -q
@@ -168,9 +168,9 @@ mocks the process or feeds recorded JSONL lines.
 <!-- opsx:phase-summary:5:end -->
 
 
-- [ ] 5.1 In `README.md`, list `codex` among the built-in drivers (`chat_engine.harnesses.codex`:
+- [x] 5.1 In `README.md`, list `codex` among the built-in drivers (`chat_engine.harnesses.codex`:
       `CodexChatHarness`, `CodexChatParser`) and `CodexProber` among the probers (design D15).
-- [ ] 5.2 Run the repo checks from `AGENTS.md`: `uv sync --extra fastapi --group dev`,
+- [x] 5.2 Run the repo checks from `AGENTS.md`: `uv sync --extra fastapi --group dev`,
       `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src`,
       `uv run pytest tests/unit`. All exit 0. Quote the results and the two counts (new test
       functions, added source lines) in the PR body.

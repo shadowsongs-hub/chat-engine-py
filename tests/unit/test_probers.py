@@ -10,6 +10,7 @@ from chat_engine.harnesses.base import HarnessModel
 from chat_engine.harnesses.probers import (
     AgyProber,
     ClaudeProber,
+    CodexProber,
     OpencodeProber,
     agy_model_ids,
     hash_account_id,
@@ -184,6 +185,46 @@ def _sequenced_opencode_run(
             "probe_failed",
             id="agy-exit",
         ),
+        pytest.param(
+            CodexProber(),
+            "codex",
+            "",
+            "Logged in using ChatGPT",
+            0,
+            None,
+            "pass",
+            id="codex-chatgpt-in",
+        ),
+        pytest.param(
+            CodexProber(),
+            "codex",
+            "",
+            "API key configured - sk-...",
+            0,
+            None,
+            "pass",
+            id="codex-api-key-in",
+        ),
+        pytest.param(
+            CodexProber(),
+            "codex",
+            "",
+            "Not logged in",
+            1,
+            None,
+            "not_logged_in",
+            id="codex-out",
+        ),
+        pytest.param(
+            CodexProber(),
+            "codex",
+            "",
+            "Error checking login status: x",
+            1,
+            None,
+            "probe_failed",
+            id="codex-exit",
+        ),
     ],
 )
 def test_each_prober_maps_login_output(
@@ -320,8 +361,8 @@ def test_opencode_login_falls_back_to_paid_models(
 
 @pytest.mark.parametrize(
     "prober",
-    [ClaudeProber(), OpencodeProber(), AgyProber()],
-    ids=["claude", "opencode", "agy"],
+    [ClaudeProber(), OpencodeProber(), AgyProber(), CodexProber()],
+    ids=["claude", "opencode", "agy", "codex"],
 )
 def test_a_probe_that_did_not_finish_is_a_probe_failure(prober) -> None:
     # TC1: None (a timeout) is a probe failure with a reason.
@@ -337,6 +378,43 @@ def test_the_claude_models_are_the_fixed_table() -> None:
 
     assert [model.id for model in models] == ["opus", "sonnet", "haiku"]
     assert models[0].efforts == ("low", "medium", "high", "xhigh", "max")
+
+
+def test_the_codex_models_keep_the_listed_slugs_with_known_efforts() -> None:
+    # TC3 (D13): visible models only, in catalog order, with the efforts in EFFORT_LEVELS; the
+    # login and model commands are the plain ones.
+    text = json.dumps(
+        {
+            "models": [
+                {
+                    "slug": "gpt-6-sol",
+                    "visibility": "list",
+                    "supported_reasoning_levels": [
+                        {"effort": "max"},
+                        {"effort": "low"},
+                        {"effort": "ultra"},
+                        {"effort": "persistent"},
+                        {"effort": "high"},
+                    ],
+                },
+                {
+                    "slug": "hidden",
+                    "visibility": "hide",
+                    "supported_reasoning_levels": [{"effort": "low"}],
+                },
+            ]
+        }
+    )
+    seen: list[list[str]] = []
+
+    models = CodexProber().models("codex", _run(stdout=text, seen=seen))
+    CodexProber().login("codex", _run(stdout="", stderr="", seen=seen))
+
+    assert models == (HarnessModel("gpt-6-sol", ("low", "high", "max")),)
+    assert seen == [
+        ["codex", "debug", "models"],
+        ["codex", "login", "status"],
+    ]
 
 
 def test_the_agy_models_group_per_effort_ids_by_base() -> None:
@@ -443,6 +521,9 @@ def test_a_malformed_model_list_gives_none_or_no_models() -> None:
     assert parse_api_models("not json") == ()
     assert OpencodeProber().models("opencode", _run(stdout="not json")) is None
     assert AgyProber().models("agy", _run(stdout="", returncode=1)) is None
+    # TC4 (D13): a non-zero exit or non-JSON output gives no codex models.
+    assert CodexProber().models("codex", _run(stdout="not json")) is None
+    assert CodexProber().models("codex", _run(stdout="{}", returncode=1)) is None
 
 
 def test_hash_account_id_is_first_16_hex_of_sha256() -> None:

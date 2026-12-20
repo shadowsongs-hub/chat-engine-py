@@ -163,6 +163,59 @@ class AgyProber:
         return _agy_models(completed.stdout) or None
 
 
+class CodexProber:
+    """``codex login status`` and ``codex debug models``. Local commands only, no model call (D13).
+
+    The login check accepts any sign-in (ChatGPT, API key or token). The model list keeps the
+    ``visibility == "list"`` models, with the efforts that are in ``EFFORT_LEVELS``.
+    """
+
+    def login(self, binary: str, run: ProbeRunner) -> ProbeOutcome:
+        completed = run([binary, "login", "status"])
+        if completed is None:
+            return ProbeOutcome("unknown", "probe_failed", "login check did not finish")
+        if completed.returncode == 0:
+            return ProbeOutcome("logged_in", "pass")
+        if "not logged in" in (completed.stdout + completed.stderr).lower():
+            return ProbeOutcome("logged_out", "not_logged_in", "not logged in")
+        return ProbeOutcome(
+            "unknown", "probe_failed", f"exit status {completed.returncode}"
+        )
+
+    def models(self, binary: str, run: ProbeRunner) -> tuple[HarnessModel, ...] | None:
+        completed = run([binary, "debug", "models"])
+        if completed is None or completed.returncode != 0:
+            return None
+        return _codex_models(completed.stdout) or None
+
+
+def _codex_models(text: str) -> tuple[HarnessModel, ...]:
+    """The listed models of ``codex debug models``, in catalog order, with their known efforts."""
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        return ()
+    rows = payload.get("models") if isinstance(payload, dict) else None
+    if not isinstance(rows, list):
+        return ()
+    models: list[HarnessModel] = []
+    for row in rows:
+        if not isinstance(row, dict) or row.get("visibility") != "list":
+            continue
+        slug = row.get("slug")
+        if not isinstance(slug, str) or not slug:
+            continue
+        levels = row.get("supported_reasoning_levels")
+        offered = {
+            level.get("effort")
+            for level in (levels if isinstance(levels, list) else [])
+            if isinstance(level, dict)
+        }
+        efforts = tuple(effort for effort in EFFORT_LEVELS if effort in offered)
+        models.append(HarnessModel(id=slug, efforts=efforts))
+    return tuple(models)
+
+
 def agy_quota_usage(model: str) -> QuotaUsage | None:
     """The usage of a model's agy quota family, or None when ``agy usage`` gives no answer."""
     state = agy_quota_state(model)
