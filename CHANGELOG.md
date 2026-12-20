@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.4](https://github.com/shadowsongs-hub/chat-engine-py/compare/chat-engine-py-v0.2.3...chat-engine-py-v0.2.4) (2026-12-20)
+
+
+### Bug Fixes
+
+* **codex:** place --add-dir before resume &lt;session_id&gt; ([1ffb255](https://github.com/shadowsongs-hub/chat-engine-py/commit/1ffb255f4323b92b2e1c452db71175c36d96b1d7))
+* **codex:** place --add-dir before resume &lt;session_id&gt; ([26923d4](https://github.com/shadowsongs-hub/chat-engine-py/commit/26923d4c09b86526de01cdece5bfc82dae671428))
+
 ## [0.2.3](https://github.com/shadowsongs-hub/chat-engine-py/compare/chat-engine-py-v0.2.2...chat-engine-py-v0.2.3) (2026-12-20)
 
 
