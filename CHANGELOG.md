@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.3](https://github.com/shadowsongs-hub/chat-engine-py/compare/chat-engine-py-v0.2.2...chat-engine-py-v0.2.3) (2026-12-20)
+
+
+### Features
+
+* **harnesses:** add codex chat harness, prober and pricing ([ebc8274](https://github.com/shadowsongs-hub/chat-engine-py/commit/ebc8274b3586d0c303a292f9bf8b01fd33430004))
+* **harnesses:** add codex chat harness, prober and pricing ([5d7d1ec](https://github.com/shadowsongs-hub/chat-engine-py/commit/5d7d1ece4429506016218b6a2a6920c265b52e17))
+
+
+### Documentation
+
+* scrub private references from AGENTS.md (HARN-4243) ([86028a2](https://github.com/shadowsongs-hub/chat-engine-py/commit/86028a2cccc393dc580394ac54a560e8e49f1b09))
+* **specs:** plan add-codex-chat-harness (HARN-4336) ([54ded6f](https://github.com/shadowsongs-hub/chat-engine-py/commit/54ded6fb01e10f6e63f2c7ab7659abf2259495e1))
+* **specs:** plan adopt-public-npm-and-repo-guards (HARN-4243) ([72fd32a](https://github.com/shadowsongs-hub/chat-engine-py/commit/72fd32a295b2af5d0bf7b2e9ca2702a7a0ae1fdd))
+* **specs:** tick verify tasks for adopt-public-npm-and-repo-guards (HARN-4243) ([971674e](https://github.com/shadowsongs-hub/chat-engine-py/commit/971674e633330ddd24774e14da5c913e6f36b374))
+
 ## [0.2.2](https://github.com/shadowsongs-hub/chat-engine-py/compare/chat-engine-py-v0.2.1...chat-engine-py-v0.2.2) (2026-12-15)
 
 
