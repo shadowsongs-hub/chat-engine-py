@@ -164,3 +164,42 @@ class TurnCostMeter:
         if self._calls == 0 or self._unpriced:
             return None
         return self._total
+
+
+# Codex list prices (design D14). Standard tier, USD per million tokens, read from
+# https://platform.openai.com/docs/pricing on 2026-12-20. The page prices only these four slugs of
+# the Codex catalog's `visibility == "list"` models, so the others are left out and cost None.
+# `cache_read` is the cached-input rate.
+CODEX_PRICES: dict[str, ModelPrice] = {
+    "gpt-6.3-astra": ModelPrice(Rates(input=8.0, output=40.0, cache_read=0.40)),
+    "gpt-6.2-sol": ModelPrice(Rates(input=2.0, output=10.0, cache_read=0.10)),
+    "gpt-6.1-terra": ModelPrice(Rates(input=1.0, output=5.0, cache_read=0.05)),
+    "gpt-6-luna": ModelPrice(Rates(input=0.10, output=0.50, cache_read=0.01)),
+}
+
+
+def codex_turn_cost(model: str, usage: Mapping[str, Any]) -> float | None:
+    """The USD cost of one Codex turn, or None when the model has no price or the usage is empty.
+
+    Codex's ``input_tokens`` includes the cached part. Cache writes are billed at the input rate,
+    since OpenAI lists no separate write price (design D14).
+    """
+    price = CODEX_PRICES.get(model)
+    if price is None:
+        return None
+    counts = {
+        "input_tokens": _count(dict(usage), "input_tokens"),
+        "cached_input_tokens": _count(dict(usage), "cached_input_tokens"),
+        "cache_write_input_tokens": _count(dict(usage), "cache_write_input_tokens"),
+        "output_tokens": _count(dict(usage), "output_tokens"),
+    }
+    if not any(counts.values()):
+        return None
+    cached = min(counts["cached_input_tokens"], counts["input_tokens"])
+    uncached = counts["input_tokens"] - cached
+    rates = price.base
+    return (
+        (uncached + counts["cache_write_input_tokens"]) * rates.input
+        + cached * rates.cache_read
+        + counts["output_tokens"] * rates.output
+    ) / _MTOK

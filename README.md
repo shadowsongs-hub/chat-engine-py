@@ -18,7 +18,7 @@ vendor SDK or prescribing a database layer.
    multipart image attachment validation.
 2. **Harness execution core (`chat_engine.harnesses`, `chat_engine.runner`):**
    Harness-neutral `ChatHarness` protocol, driver registry, built-in drivers
-   (`claude-code`, `agy`, `opencode`), login/model probers, process-group supervision,
+   (`claude-code`, `agy`, `opencode`, `codex`), login/model probers, process-group supervision,
    detached file-backed turn relay (re-attach support), sandboxed MCP-only mode
    (`--tools "" --strict-mcp-config`), session resume, and token/context metering.
 3. **Turn service, queue & FastAPI routes (`chat_engine.service`, `chat_engine.fastapi` — optional `[fastapi]` extra):**
@@ -88,8 +88,9 @@ Layer 2 imports with no FastAPI installed.
   MCP-only mode is `allowed_tools=()`, `strict_mcp=True` and an `mcp_config`.
 - **Built-in drivers** — `chat_engine.harnesses.claude_code` (`ClaudeCodeHarness`,
   `ClaudeStreamParser`, the context probe) and `chat_engine.harnesses.agy` (`AgyHarness`,
-  `AgyChatParser`, the `.agents/` files and the session marker). `chat_engine.harnesses.probers`
-  has `ClaudeProber`, `AgyProber` and `OpencodeProber`; `chat_engine.harnesses.agy_usage`
+  `AgyChatParser`, the `.agents/` files and the session marker), and `chat_engine.harnesses.codex`
+  (`CodexChatHarness`, `CodexChatParser`). `chat_engine.harnesses.probers`
+  has `ClaudeProber`, `AgyProber`, `OpencodeProber` and `CodexProber`; `chat_engine.harnesses.agy_usage`
   reads `agy usage`.
 - **`ToolEventEnricher`** — the same Layer 1 hook. The runner takes it once
   (`LocalTurnRunner(enricher=...)`); both parsers call it for every tool event, and the
