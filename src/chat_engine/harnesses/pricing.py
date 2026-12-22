@@ -41,11 +41,15 @@ class ModelPrice:
     long_above: int = 0
 
 
-# Anthropic list prices (public). The chat models are the CLI's `opus`, `sonnet` and `haiku`
-# aliases.
+# Anthropic list prices (public), read from
+# https://platform.claude.com/docs/en/about-claude/pricing on 2026-12-22. The chat models are the
+# CLI's `opus`, `sonnet` and `haiku` aliases. On Claude Code 2.1.354 and later the `opus` alias
+# resolves to `claude-opus-5-6`; earlier CLIs and resumed sessions still report the 5-5 IDs.
 PRICES: dict[str, ModelPrice] = {
     "claude-opus-5-5": ModelPrice(Rates(input=4.0, output=20.0, cache_read=0.20)),
     "claude-sonnet-5-5": ModelPrice(Rates(input=2.0, output=10.0, cache_read=0.10)),
+    "claude-opus-5-6": ModelPrice(Rates(input=4.0, output=20.0, cache_read=0.20)),
+    "claude-sonnet-5-6": ModelPrice(Rates(input=2.0, output=10.0, cache_read=0.10)),
     "claude-haiku-5-5": ModelPrice(
         Rates(input=0.10, output=0.50, cache_read=0.01),
         long=Rates(input=0.50, output=2.50, cache_read=0.05),

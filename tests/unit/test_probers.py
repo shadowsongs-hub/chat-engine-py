@@ -376,8 +376,16 @@ def test_the_claude_models_are_the_fixed_table() -> None:
     # TC2.
     models = ClaudeProber().models("claude", _run())
 
-    assert [model.id for model in models] == ["opus", "sonnet", "haiku"]
-    assert models[0].efforts == ("low", "medium", "high", "xhigh", "max")
+    assert [model.id for model in models] == [
+        "opus",
+        "sonnet",
+        "haiku",
+        "claude-opus-5-6",
+        "claude-sonnet-5-6",
+    ]
+    assert all(
+        model.efforts == ("low", "medium", "high", "xhigh", "max") for model in models
+    )
 
 
 def test_the_codex_models_keep_the_listed_slugs_with_known_efforts() -> None:
