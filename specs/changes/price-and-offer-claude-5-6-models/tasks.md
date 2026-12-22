@@ -32,11 +32,11 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:phase-summary:1:end -->
 
 
-- [ ] 1.1 In `src/chat_engine/harnesses/pricing.py`, add `claude-opus-5-6` (input 4.0, output
+- [x] 1.1 In `src/chat_engine/harnesses/pricing.py`, add `claude-opus-5-6` (input 4.0, output
       20.0, cache_read 0.20) and `claude-sonnet-5-6` (input 2.0, output 10.0, cache_read 0.10)
       to `PRICES` per design D1, and update the comment above `PRICES` with the source URL and
       the 2026-12-22 read date.
-- [ ] 1.2 Add `tests/unit/test_pricing.py`. One parametrized test over both IDs checks
+- [x] 1.2 Add `tests/unit/test_pricing.py`. One parametrized test over both IDs checks
       `call_cost` with a date suffix and without one. One test feeds a `TurnCostMeter` a
       `message_start` / `message_delta` pair for each ID and checks that `cost()` returns the
       expected value.
@@ -59,11 +59,11 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:phase-summary:2:end -->
 
 
-- [ ] 2.1 In `src/chat_engine/harnesses/probers.py`, set `CLAUDE_MODELS` to
+- [x] 2.1 In `src/chat_engine/harnesses/probers.py`, set `CLAUDE_MODELS` to
       `("opus", "sonnet", "haiku", "claude-opus-5-6", "claude-sonnet-5-6")` per design D2 and D3,
       and update its comment and the `ClaudeProber.models()` docstring to say the table holds
       both the aliases and the versioned IDs.
-- [ ] 2.2 Extend `test_the_claude_models_are_the_fixed_table` in `tests/unit/test_probers.py`
+- [x] 2.2 Extend `test_the_claude_models_are_the_fixed_table` in `tests/unit/test_probers.py`
       to expect the five IDs in order, with every effort on each versioned ID.
 <!-- opsx:tdd:2.2:begin -->
   - **Input**: uv run pytest tests/unit/test_probers.py -k claude_models -v
@@ -83,7 +83,7 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:phase-summary:3:end -->
 
 
-- [ ] 3.1 Run `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src` and
+- [x] 3.1 Run `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src` and
       `uv run pytest tests/unit`. All pass.
 <!-- opsx:tdd:3.1:begin -->
   - **Input**: uv run ruff check . && uv run ruff format --check . && uv run mypy src && uv run pytest tests/unit

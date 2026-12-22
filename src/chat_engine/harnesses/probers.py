@@ -19,8 +19,15 @@ from chat_engine.harnesses.base import (
     QuotaUsage,
 )
 
-#: The claude-code models the console offers: the fallback when a probe has no models.
-CLAUDE_MODELS: tuple[str, ...] = ("opus", "sonnet", "haiku")
+#: The claude-code models the console offers: the aliases and the versioned IDs, as the fallback
+#: when a probe has no models.
+CLAUDE_MODELS: tuple[str, ...] = (
+    "opus",
+    "sonnet",
+    "haiku",
+    "claude-opus-5-6",
+    "claude-sonnet-5-6",
+)
 
 #: The OpenCode Go provider id. This module no longer filters on it.
 GO_PROVIDER = "opencode-go"
@@ -67,7 +74,7 @@ class ClaudeProber:
         return ProbeOutcome("unknown", "probe_failed", "login output has no loggedIn")
 
     def models(self, binary: str, run: ProbeRunner) -> tuple[HarnessModel, ...]:
-        """The fixed table: no CLI call."""
+        """The fixed table of aliases and versioned IDs: no CLI call."""
         return tuple(
             HarnessModel(id=model, efforts=tuple(EFFORT_LEVELS))
             for model in CLAUDE_MODELS
