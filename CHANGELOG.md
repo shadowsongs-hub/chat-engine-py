@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.5](https://github.com/shadowsongs-hub/chat-engine-py/compare/chat-engine-py-v0.2.4...chat-engine-py-v0.2.5) (2026-12-22)
+
+
+### Features
+
+* **harnesses:** price claude 5-6 models and offer versioned IDs (HARN-4429) ([7994e25](https://github.com/shadowsongs-hub/chat-engine-py/commit/7994e25d5d93e0288c6fe63d7450e6fdd6023e41))
+* **harnesses:** price claude 5-6 models and offer versioned IDs (HARN-4429) ([fce45d5](https://github.com/shadowsongs-hub/chat-engine-py/commit/fce45d57216c015d6117c7265ace94c7ae0fe42b))
+
+
+### Bug Fixes
+
+* **codex:** treat status-less tool_call results as non-error ([d850a00](https://github.com/shadowsongs-hub/chat-engine-py/commit/d850a0046c1ecfe34e6fc62826e3500f9f0db600))
+* **codex:** treat status-less tool_call results as non-error ([4ebecd9](https://github.com/shadowsongs-hub/chat-engine-py/commit/4ebecd9c0efbe76e514052059a0dd8f42c047c97))
+
+
+### Documentation
+
+* **specs:** plan pricing and versioned IDs for Claude 5-6 models ([e0aee29](https://github.com/shadowsongs-hub/chat-engine-py/commit/e0aee291d79b55d4d8b1e08b5408e9b1a28050c4))
+
 ## [0.2.4](https://github.com/shadowsongs-hub/chat-engine-py/compare/chat-engine-py-v0.2.3...chat-engine-py-v0.2.4) (2026-12-20)
 
 
