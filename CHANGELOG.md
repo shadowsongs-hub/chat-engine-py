@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.6](https://github.com/shadowsongs-hub/chat-engine-py/compare/chat-engine-py-v0.2.5...chat-engine-py-v0.2.6) (2026-12-25)
+
+
+### Features
+
+* **claude-stream:** keep per-part transcript times and opt-in result previews ([99793e9](https://github.com/shadowsongs-hub/chat-engine-py/commit/99793e91303d14698c160371df2b90da6ecb40e5))
+* **claude-stream:** keep per-part transcript times and opt-in result previews (HARN-4626) ([0cbf384](https://github.com/shadowsongs-hub/chat-engine-py/commit/0cbf384b56c9120a82aaed95ddb366a6aa093413))
+
+
+### Documentation
+
+* **specs:** plan per-part transcript times and result previews (HARN-4626) ([b57b9a1](https://github.com/shadowsongs-hub/chat-engine-py/commit/b57b9a1eefe0c26d566648a0c14c89530ae39a7e))
+
 ## [0.2.5](https://github.com/shadowsongs-hub/chat-engine-py/compare/chat-engine-py-v0.2.4...chat-engine-py-v0.2.5) (2026-12-22)
 
 
