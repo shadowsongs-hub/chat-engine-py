@@ -18,6 +18,7 @@ from chat_engine.events import (
 from chat_engine.harnesses.base import CallBoundary
 from chat_engine.harnesses.claude_stream import (
     ClaudeStreamParser,
+    parse_transcript,
     project_slug,
     read_transcript,
 )
@@ -550,9 +551,189 @@ def test_a_transcript_reads_the_session_file(
     assert parts[0] == {"type": "text", "text": "reply"}
     assert parts[1]["name"] == "Read"
     assert parts[1]["isError"] is True
+    assert parts[1]["resultChars"] == 0
     assert parts[1]["card"] == {"title": "Read"}
     assert parts[1]["input"] == {"seen": True}
     assert "path" not in parts[1] or parts[1]["path"] == "a.txt"
+
+
+def test_a_transcript_keeps_a_time_on_each_part_and_the_last_on_the_message(
+    tmp_path: Path,
+) -> None:
+    # TC1 and TC2: each part carries its own line's UTC time, merged text keeps its first.
+    rows = [
+        {"type": "user", "uuid": "u0", "message": {"content": "go"}},
+        {
+            "type": "assistant",
+            "uuid": "a1",
+            "timestamp": "2026-01-01T10:00:00Z",
+            "message": {
+                "content": [
+                    {"type": "text", "text": "first"},
+                    {"type": "tool_use", "id": "t1", "name": "Read", "input": {}},
+                ]
+            },
+        },
+        {
+            "type": "user",
+            "uuid": "u1",
+            "timestamp": "2026-01-01T10:00:02Z",
+            "message": {
+                "content": [
+                    {"type": "tool_result", "tool_use_id": "t1", "content": "ok"}
+                ]
+            },
+        },
+        {
+            "type": "assistant",
+            "uuid": "a2",
+            "timestamp": "2026-01-01T12:00:05+02:00",
+            "message": {"content": [{"type": "text", "text": "middle"}]},
+        },
+        {
+            "type": "assistant",
+            "uuid": "a3",
+            "timestamp": "2026-01-01T10:00:07Z",
+            "message": {"content": [{"type": "text", "text": " end"}]},
+        },
+        {
+            "type": "assistant",
+            "uuid": "a4",
+            "timestamp": "2026-01-01T10:00:09Z",
+            "message": {
+                "content": [
+                    {"type": "tool_use", "id": "t2", "name": "Bash", "input": {}}
+                ]
+            },
+        },
+    ]
+    text = "\n".join(json.dumps(row) for row in rows)
+
+    messages = parse_transcript(text, tmp_path, Enricher())
+
+    assert len(messages) == 2
+    assert messages[1]["createdAt"] == "2026-01-01T10:00:09+00:00"
+    parts = messages[1]["parts"]
+    assert [(part["type"], part["createdAt"]) for part in parts] == [
+        ("text", "2026-01-01T10:00:00+00:00"),
+        ("tool", "2026-01-01T10:00:00+00:00"),
+        ("text", "2026-01-01T10:00:05+00:00"),
+        ("tool", "2026-01-01T10:00:09+00:00"),
+    ]
+    assert parts[2]["text"] == "middle end"
+
+    # TC3: a missing or invalid timestamp leaves createdAt off the parts and the message.
+    for stamp in (None, "not-a-time"):
+        row: dict[str, Any] = {
+            "type": "assistant",
+            "uuid": "a1",
+            "message": {
+                "content": [
+                    {"type": "text", "text": "hi"},
+                    {"type": "tool_use", "id": "t1", "name": "Read", "input": {}},
+                ]
+            },
+        }
+        if stamp is not None:
+            row["timestamp"] = stamp
+
+        untimed = parse_transcript(json.dumps(row), tmp_path, Enricher())
+
+        untimed_parts = untimed[0]["parts"]
+        assert [part["type"] for part in untimed_parts] == ["text", "tool"]
+        assert all("createdAt" not in part for part in untimed_parts)
+        assert "createdAt" not in untimed[0]
+
+
+@pytest.mark.parametrize(
+    ("results", "include_non_error_results", "failed_result", "ok_result", "raw_input"),
+    [
+        (False, False, False, False, False),
+        (True, False, True, False, True),
+        (False, True, False, True, False),
+        (True, True, True, True, True),
+    ],
+    ids=["default", "results-only", "non-error-only", "both"],
+)
+def test_read_transcript_previews_only_the_requested_tool_results(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    results: bool,
+    include_non_error_results: bool,
+    failed_result: bool,
+    ok_result: bool,
+    raw_input: bool,
+) -> None:
+    # TC5: each row of the D3 table, with result text longer than the 2000-char cap.
+    config = tmp_path / "claude"
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(config))
+    workspace = tmp_path / "work"
+    workspace.mkdir()
+    folder = config / "projects" / project_slug(str(workspace.resolve()))
+    folder.mkdir(parents=True)
+    ok_text = "o" * 2500
+    error_text = "e" * 2500
+    rows = [
+        {
+            "type": "assistant",
+            "uuid": "a1",
+            "message": {
+                "content": [
+                    {
+                        "type": "tool_use",
+                        "id": "ok",
+                        "name": "Read",
+                        "input": {"k": "ok"},
+                    },
+                    {
+                        "type": "tool_use",
+                        "id": "bad",
+                        "name": "Bash",
+                        "input": {"k": "bad"},
+                    },
+                ]
+            },
+        },
+        {
+            "type": "user",
+            "uuid": "u1",
+            "message": {
+                "content": [
+                    {"type": "tool_result", "tool_use_id": "ok", "content": ok_text},
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": "bad",
+                        "content": error_text,
+                        "is_error": True,
+                    },
+                ]
+            },
+        },
+    ]
+    (folder / f"{UUID}.jsonl").write_text("\n".join(json.dumps(row) for row in rows))
+
+    transcript = read_transcript(
+        workspace,
+        UUID,
+        Enricher(),
+        results=results,
+        include_non_error_results=include_non_error_results,
+    )
+
+    assert transcript["status"] == "found"
+    ok_part, bad_part = transcript["messages"][0]["parts"]
+    assert (ok_part["id"], bad_part["id"]) == ("ok", "bad")
+    for part, full, has_result in (
+        (ok_part, ok_text, ok_result),
+        (bad_part, error_text, failed_result),
+    ):
+        assert part["resultChars"] == len(full) == 2500
+        assert ("result" in part) is has_result
+        if has_result:
+            assert part["result"] == full[:2000]
+        assert ("rawInput" in part) is raw_input
+        if raw_input:
+            assert part["rawInput"] == {"k": part["id"]}
 
 
 @pytest.mark.parametrize(

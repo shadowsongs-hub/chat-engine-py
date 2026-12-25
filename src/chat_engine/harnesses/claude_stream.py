@@ -491,12 +491,17 @@ def read_transcript(
     enricher: ToolEventEnricher,
     *,
     results: bool = False,
+    include_non_error_results: bool = False,
 ) -> dict[str, Any]:
     """The session's messages, for a thread to show after a reload.
 
     Never raises. A non-UUID id opens no file. A missing or unreadable transcript is `missing`.
     Every reply carries ``workspace_exists``, so an app can tell a gone workspace from a gone
-    session. ``results`` keeps the text of each failed tool result on its tool part, cut to 2000
+    session. Each assistant text and tool part carries its own ``createdAt`` (ISO 8601 UTC) from
+    the line that created it, and every tool part carries ``resultChars``: 0 means no result was
+    recorded, and an empty result also gives 0. ``results`` keeps the text of each failed tool
+    result on its tool part, cut to 2000 characters, and adds each call's ``rawInput``.
+    ``include_non_error_results`` also keeps the text of each successful tool result, cut to 2000
     characters.
     """
     exists = _workspace_exists(workspace)
@@ -515,7 +520,13 @@ def read_transcript(
         return {"status": "missing", "messages": [], "workspace_exists": exists}
     return {
         "status": "found",
-        "messages": parse_transcript(text, workspace, enricher, results=results),
+        "messages": parse_transcript(
+            text,
+            workspace,
+            enricher,
+            results=results,
+            include_non_error_results=include_non_error_results,
+        ),
         "workspace_exists": exists,
     }
 
@@ -526,11 +537,18 @@ def parse_transcript(
     enricher: ToolEventEnricher,
     *,
     results: bool = False,
+    include_non_error_results: bool = False,
 ) -> list[dict[str, Any]]:
     """Turns transcript JSONL into the thread's messages. Pure, and never throws.
 
     Sidechain and meta lines, unknown types and repeated uuids are skipped. A tool call with no
-    recorded result counts as failed, because the turn was interrupted before it finished.
+    recorded result counts as failed, because the turn was interrupted before it finished. Each
+    assistant text and tool part carries the ``createdAt`` of the line that created it; a later
+    text line that merges into the previous text part keeps its first time, and a tool result
+    line never changes the tool part's time. Every tool part carries ``resultChars``, 0 when no
+    result is recorded or the result is empty. ``results`` keeps failed tool result text and
+    ``rawInput``; ``include_non_error_results`` also keeps successful tool result text, each cut
+    to 2000 characters.
     """
     messages: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -556,7 +574,9 @@ def parse_transcript(
         message = line.get("message")
         content = message.get("content") if isinstance(message, dict) else None
         if kind == "user":
-            _apply_tool_results(content, tools, enricher, results)
+            _apply_tool_results(
+                content, tools, enricher, results, include_non_error_results
+            )
             text_of_user = _user_text(content).strip()
             if text_of_user:
                 user: dict[str, Any] = {"role": "user", "text": text_of_user}
@@ -564,24 +584,31 @@ def parse_transcript(
                 messages.append(user)
         elif isinstance(content, list):
             if _apply_assistant_blocks(
-                content, messages, tools, workspace, enricher, results
+                content, messages, tools, workspace, enricher, _line_time(line), results
             ):
                 _set_line_time(messages[-1], line)
     return messages
 
 
-def _set_line_time(message: dict[str, Any], line: dict[str, Any]) -> None:
-    """Set ``createdAt`` from the line's ``timestamp`` when it parses, as ISO 8601 UTC."""
+def _line_time(line: dict[str, Any]) -> str | None:
+    """The line's ``timestamp`` as ISO 8601 UTC, or None when missing or invalid."""
     stamp = line.get("timestamp")
     if not isinstance(stamp, str):
-        return
+        return None
     try:
         moment = datetime.fromisoformat(stamp)
     except ValueError:
-        return
+        return None
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=UTC)
-    message["createdAt"] = moment.astimezone(UTC).isoformat()
+    return moment.astimezone(UTC).isoformat()
+
+
+def _set_line_time(message: dict[str, Any], line: dict[str, Any]) -> None:
+    """Set ``createdAt`` from the line's ``timestamp`` when it parses, as ISO 8601 UTC."""
+    moment = _line_time(line)
+    if moment is not None:
+        message["createdAt"] = moment
 
 
 def _parse_object(raw: str) -> dict[str, Any] | None:
@@ -612,6 +639,7 @@ def _apply_tool_results(
     tools: dict[str, dict[str, Any]],
     enricher: ToolEventEnricher,
     results: bool = False,
+    include_non_error_results: bool = False,
 ) -> None:
     if not isinstance(content, list):
         return
@@ -622,10 +650,11 @@ def _apply_tool_results(
         if isinstance(tool_use_id, str) and tool_use_id in tools:
             tool = tools[tool_use_id]
             is_error = block.get("is_error") is True
+            result_text = _result_text(block.get("content"))
             tool["isError"] = is_error
-            tool["resultChars"] = len(_result_text(block.get("content")))
-            if results and is_error:
-                tool["result"] = _result_text(block.get("content"))[:RESULT_TEXT_MAX]
+            tool["resultChars"] = len(result_text)
+            if (results and is_error) or (include_non_error_results and not is_error):
+                tool["result"] = result_text[:RESULT_TEXT_MAX]
             extra = enricher.enrich_result(
                 tool.get("name"), tool.get("_input", {}), block, is_error
             )
@@ -640,12 +669,14 @@ def _apply_assistant_blocks(
     tools: dict[str, dict[str, Any]],
     workspace: Path,
     enricher: ToolEventEnricher,
+    created_at: str | None = None,
     results: bool = False,
 ) -> bool:
     """Adds the line's text and tool blocks to the assistant message. True when it added any.
 
-    ``results`` also keeps each tool call's raw input as ``rawInput``, so a run transcript shows
-    the input of a refused call.
+    Each new text or tool part takes *created_at* as ``createdAt`` when it is not None; text that
+    merges into the previous text part keeps the first time. ``results`` also keeps each tool
+    call's raw input as ``rawInput``, so a run transcript shows the input of a refused call.
     """
     added = False
     for block in content:
@@ -659,7 +690,10 @@ def _apply_assistant_blocks(
             if parts and parts[-1]["type"] == "text":
                 parts[-1]["text"] += block_text
             else:
-                parts.append({"type": "text", "text": block_text})
+                text_part: dict[str, Any] = {"type": "text", "text": block_text}
+                if created_at is not None:
+                    text_part["createdAt"] = created_at
+                parts.append(text_part)
             added = True
         elif block.get("type") == "tool_use":
             tool_id, name = block.get("id"), block.get("name")
@@ -673,7 +707,10 @@ def _apply_assistant_blocks(
                 "id": tool_id,
                 "name": name,
                 "isError": True,
+                "resultChars": 0,
             }
+            if created_at is not None:
+                tool["createdAt"] = created_at
             if path is not None:
                 tool["path"] = path
             enrichment: ToolEnrichment | None = enricher.enrich_tool(name, tool_input)

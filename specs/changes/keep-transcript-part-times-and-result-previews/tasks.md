@@ -35,7 +35,7 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:phase-summary:1:end -->
 
 
-- [ ] 1.1 Give each assistant text part and tool part its own `createdAt` in `parse_transcript` (D1)
+- [x] 1.1 Give each assistant text part and tool part its own `createdAt` in `parse_transcript` (D1)
 <!-- opsx:tdd:1.1:begin -->
   - **Input**: parse_transcript on JSONL with one user prompt, then text and tool_use lines at different times, with tool_result-only user lines between them.
   - **Expected Output**: One assistant message. Each part has the time of the line that created it. The message keeps the last assistant line's time.
@@ -45,7 +45,7 @@ The `testing` context has the full rules. It wins over any other test instructio
     - TC2: parse_transcript on two consecutive text lines at different times → one text part with the first line's `createdAt`
     - TC3: parse_transcript on an assistant line with a missing or invalid `timestamp` → the part has no `createdAt` key
 <!-- opsx:tdd:1.1:end -->
-- [ ] 1.2 Set `resultChars` to `0` when a tool part is created (D2)
+- [x] 1.2 Set `resultChars` to `0` when a tool part is created (D2)
 <!-- opsx:tdd:1.2:begin -->
   - **Input**: A transcript with a tool_use line and no tool_result line for it.
   - **Expected Output**: The tool part has isError True and resultChars 0.
@@ -54,7 +54,7 @@ The `testing` context has the full rules. It wins over any other test instructio
   - **Test Cases (behaviours to cover):**
     - TC4: read_transcript on a tool call with no recorded result → the tool part has `isError` true and `resultChars` 0
 <!-- opsx:tdd:1.2:end -->
-- [ ] 1.3 Add the keyword `include_non_error_results` to `read_transcript` and `parse_transcript` (D3, D4)
+- [x] 1.3 Add the keyword `include_non_error_results` to `read_transcript` and `parse_transcript` (D3, D4)
 <!-- opsx:tdd:1.3:begin -->
   - **Input**: A session file with one successful and one failed tool result, each longer than 2000 characters, read with each pair of keyword values in the D3 table.
   - **Expected Output**: `result` is on the parts the D3 table names, with 2000 characters. `resultChars` is the full length in every case.
@@ -63,7 +63,7 @@ The `testing` context has the full rules. It wins over any other test instructio
   - **Test Cases (behaviours to cover):**
     - TC5: read_transcript on one successful and one failed result over 2000 characters, one case for each row of the D3 table → `result` and `rawInput` are on the parts the row names, `result` has 2000 characters, and `resultChars` is the full length
 <!-- opsx:tdd:1.3:end -->
-- [ ] 1.4 Update the docstrings of both functions: part times, `resultChars` of `0`, the new keyword and its cap
+- [x] 1.4 Update the docstrings of both functions: part times, `resultChars` of `0`, the new keyword and its cap
 
 ## 2. Checks
 
@@ -75,7 +75,7 @@ The `testing` context has the full rules. It wins over any other test instructio
 <!-- opsx:phase-summary:2:end -->
 
 
-- [ ] 2.1 Run the repo checks and fix what they report
+- [x] 2.1 Run the repo checks and fix what they report
 <!-- opsx:tdd:2.1:begin -->
   - **Input**: uv run ruff check . && uv run ruff format --check . && uv run mypy src && uv run pytest tests/unit
   - **Expected Output**: Each command exits 0.
