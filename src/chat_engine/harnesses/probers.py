@@ -54,23 +54,29 @@ class ClaudeProber:
         completed = run([binary, "auth", "status", "--json"])
         if completed is None:
             return ProbeOutcome("unknown", "probe_failed", "login check did not finish")
+        # The CLI can exit 1 while printing {"loggedIn": false}, so read the JSON first.
+        try:
+            payload = json.loads(completed.stdout)
+        except ValueError:
+            payload = None
+            is_json = False
+        else:
+            is_json = True
+        logged_in = payload.get("loggedIn") if isinstance(payload, dict) else None
+        if logged_in is False:
+            return ProbeOutcome("logged_out", "not_logged_in", "not logged in")
         if completed.returncode != 0:
             return ProbeOutcome(
                 "unknown", "probe_failed", f"exit status {completed.returncode}"
             )
-        try:
-            payload = json.loads(completed.stdout)
-        except ValueError:
+        if not is_json:
             return ProbeOutcome("unknown", "probe_failed", "login output is not JSON")
-        logged_in = payload.get("loggedIn") if isinstance(payload, dict) else None
         if logged_in is True:
-            org_id = payload.get("orgId") if isinstance(payload, dict) else None
+            org_id = payload.get("orgId")
             account_key = (
                 hash_account_id(org_id) if isinstance(org_id, str) and org_id else None
             )
             return ProbeOutcome("logged_in", "pass", account_key=account_key)
-        if logged_in is False:
-            return ProbeOutcome("logged_out", "not_logged_in", "not logged in")
         return ProbeOutcome("unknown", "probe_failed", "login output has no loggedIn")
 
     def models(self, binary: str, run: ProbeRunner) -> tuple[HarnessModel, ...]:

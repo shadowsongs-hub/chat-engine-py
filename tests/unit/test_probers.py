@@ -576,6 +576,46 @@ def test_claude_login_reports_hashed_org_id(stdout, result, account_key) -> None
     assert "a@example.com" not in repr(outcome)
 
 
+@pytest.mark.parametrize(
+    ("stdout", "returncode", "login", "result", "reason"),
+    [
+        pytest.param(
+            '{"loggedIn": false}',
+            1,
+            "logged_out",
+            "not_logged_in",
+            "not logged in",
+            id="exit-1-logged-out-json",
+        ),
+        pytest.param(
+            "not json",
+            1,
+            "unknown",
+            "probe_failed",
+            "exit status 1",
+            id="exit-1-not-json",
+        ),
+        pytest.param(
+            '{"loggedIn": true}',
+            1,
+            "unknown",
+            "probe_failed",
+            "exit status 1",
+            id="exit-1-logged-in-json",
+        ),
+    ],
+)
+def test_claude_login_reads_json_before_a_non_zero_exit(
+    stdout, returncode, login, result, reason
+) -> None:
+    outcome = ClaudeProber().login("claude", _run(stdout=stdout, returncode=returncode))
+
+    assert outcome.login == login
+    assert outcome.result == result
+    assert outcome.reason == reason
+    assert outcome.account_key is None
+
+
 def test_opencode_login_reports_per_provider_hashed_labels() -> None:
     auth = json.dumps(
         [
