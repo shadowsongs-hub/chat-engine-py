@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -716,3 +717,126 @@ def test_agy_login_reports_no_account_key() -> None:
     assert outcome.result == "pass"
     assert outcome.account_key is None
     assert outcome.provider_account_keys == ()
+
+
+# --- quota (design D3 to D10) --------------------------------------------------------
+
+AGY_LIVE_USAGE = json.dumps(
+    {
+        "command": {
+            "data": {
+                "groups": [
+                    {
+                        "name": "Gemini Models",
+                        "description": "gemini-4-neon",
+                        "buckets": [
+                            {
+                                "id": "weekly",
+                                "window": "weekly",
+                                "remaining_fraction": 0.68,
+                                "reset_time": "2026-12-08T19:27:13+00:00",
+                            },
+                            {
+                                "id": "5h",
+                                "window": "5h",
+                                "remaining_fraction": 0.82,
+                                "reset_time": "2026-12-31T16:00:00+00:00",
+                            },
+                        ],
+                    },
+                    {
+                        "name": "Claude and GPT models",
+                        "description": "claude-opus-5-6",
+                        "buckets": [
+                            {
+                                "id": "weekly",
+                                "window": "weekly",
+                                "remaining_fraction": 0,
+                                "reset_time": "2026-12-08T19:27:13+00:00",
+                            },
+                            {
+                                "id": "5h",
+                                "window": "5h",
+                                "remaining_fraction": 1,
+                                "reset_time": None,
+                                "disabled": True,
+                            },
+                        ],
+                    },
+                ]
+            }
+        }
+    }
+)
+
+
+def test_agy_quota_maps_the_live_usage_to_groups_in_order() -> None:
+    seen: list[list[str]] = []
+
+    snapshot = AgyProber().quota("agy", _run(stdout=AGY_LIVE_USAGE, seen=seen))
+
+    assert seen == [["agy", "usage", "--json"]]
+    assert snapshot is not None
+    assert snapshot.source == "probed"
+    assert snapshot.account_key is None
+    gemini, claude = snapshot.groups
+    assert gemini.name == "Gemini Models"
+    assert [w.window for w in gemini.windows] == ["weekly", "5h"]
+    assert [w.status for w in gemini.windows] == ["allowed", "allowed"]
+    assert gemini.windows[0].remaining_fraction == pytest.approx(0.68)
+    assert gemini.windows[0].resets_at == datetime(2026, 12, 8, 19, 27, 13, tzinfo=UTC)
+    assert gemini.windows[0].resets_at.tzinfo is not None
+    weekly, five_hour = claude.windows
+    assert weekly.remaining_fraction == 0
+    assert weekly.status == "exhausted"
+    assert five_hour.disabled is True
+    assert five_hour.remaining_fraction is None
+    assert five_hour.status is None
+    assert five_hour.resets_at is None
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        _none,
+        _run(returncode=1),
+        _run(stdout="not json"),
+        _run(stdout=json.dumps({"command": {"data": {"groups": []}}})),
+        _run(
+            stdout=(
+                '{"command": {"data": {"groups": [{"name": "Gemini Models", "buckets": '
+                '[{"id": "5h", "window": "5h", "remaining_fraction": '
+                + "9" * 400
+                + ', "reset_time": null}]}]}}}'
+            )
+        ),
+    ],
+    ids=["did-not-finish", "exit-1", "non-json", "no-groups", "overflowing-fraction"],
+)
+def test_agy_quota_gives_none_when_usage_is_unreadable(run) -> None:
+    assert AgyProber().quota("agy", run) is None
+
+
+@pytest.mark.parametrize(
+    "prober", [ClaudeProber(), OpencodeProber()], ids=["claude", "opencode"]
+)
+def test_claude_and_opencode_quota_is_none_and_runs_no_command(prober) -> None:
+    seen: list[list[str]] = []
+
+    assert prober.quota("bin", _run(stdout="{}", seen=seen)) is None
+    assert seen == []
+
+
+def test_codex_quota_reads_the_app_server_and_ignores_run(
+    fake_codex, live_codex_result
+) -> None:
+    binary, pidfile = fake_codex(result=live_codex_result)
+    seen: list[list[str]] = []
+
+    snapshot = CodexProber().quota(binary, _run(stdout="{}", seen=seen))
+
+    assert seen == []
+    assert snapshot is not None
+    assert snapshot.account_key == hash_account_id("acct-test-0001")
+    assert snapshot.groups[0].windows[0].window == "weekly"
+    assert pidfile.exists()

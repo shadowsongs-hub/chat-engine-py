@@ -50,16 +50,18 @@ In `base.py`, all `@dataclass(frozen=True)`:
 ```python
 @dataclass(frozen=True)
 class QuotaWindowSnapshot:
-    window: str                              # "5h", "weekly", ...
-    remaining_fraction: float | None         # 0..1; None when disabled or unreadable
-    resets_at: datetime | None               # aware UTC
+    window: str  # "5h", "weekly", ...
+    remaining_fraction: float | None  # 0..1; None when disabled or unreadable
+    resets_at: datetime | None  # aware UTC
     disabled: bool = False
     status: Literal["allowed", "warning", "exhausted"] | None = None
+
 
 @dataclass(frozen=True)
 class QuotaGroupSnapshot:
     name: str
     windows: tuple[QuotaWindowSnapshot, ...]
+
 
 @dataclass(frozen=True)
 class QuotaSnapshot:

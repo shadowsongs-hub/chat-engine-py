@@ -7,6 +7,7 @@ a turn's timeout, abort, kill and re-attach are observed, not mocked.
 
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -223,3 +224,75 @@ def message_delta(usage: dict[str, Any], parent: str | None = None) -> dict[str,
         "parent_tool_use_id": parent,
         "event": {"type": "message_delta", "usage": usage},
     }
+
+
+#: A ``codex app-server`` fake that answers the quota exchange: ``initialize``, then the rate-limit
+#: read once ``initialized`` has arrived. ``RESULT_JSON`` is replaced with the JSON-RPC result.
+CODEX_ANSWERING_BODY = """
+import json
+import sys
+
+result = json.loads(RESULT_JSON)
+ready = False
+for line in sys.stdin:
+    message = json.loads(line)
+    method = message.get("method")
+    if method == "initialize":
+        print(json.dumps({"id": 0, "result": {"userAgent": "fake"}}), flush=True)
+        print(json.dumps({"method": "remoteControl/status/changed", "params": {}}), flush=True)
+    elif method == "initialized":
+        ready = True
+    elif method == "account/rateLimits/read" and ready:
+        print(json.dumps({"id": message["id"], "result": result}), flush=True)
+"""
+
+
+@pytest.fixture
+def live_codex_result() -> dict[str, Any]:
+    """The live ``account/rateLimits/read`` result of one weekly-only account (design, Context)."""
+    return {
+        "rateLimits": {
+            "limitId": "codex",
+            "primary": {
+                "usedPercent": 12,
+                "windowDurationMins": 10080,
+                "resetsAt": 1800000000,
+            },
+            "secondary": None,
+            "credits": {"balance": "62500.0000000000", "hasCredits": True},
+            "planType": "pro",
+            "accountId": "acct-test-0001",
+        },
+        "rateLimitsByLimitId": None,
+    }
+
+
+@pytest.fixture
+def fake_codex(tmp_path: Path) -> Callable[..., tuple[str, Path]]:
+    """Write an executable fake ``codex`` and return ``(binary, pidfile)``.
+
+    The script records its pid to ``pidfile`` before ``body`` runs. With no ``body`` it answers the
+    quota exchange with ``result``, and a ``None`` result gives a payload with no quota.
+    """
+
+    def make(
+        body: str | None = None, *, result: dict[str, Any] | None = None
+    ) -> tuple[str, Path]:
+        pidfile = tmp_path / "codex.pid"
+        if body is None:
+            payload = {"rateLimits": None} if result is None else result
+            body = CODEX_ANSWERING_BODY.replace(
+                "RESULT_JSON", repr(json.dumps(payload))
+            )
+        script = tmp_path / "codex"
+        script.write_text(
+            f"#!{sys.executable}\n"
+            "import os\n"
+            "from pathlib import Path\n"
+            f"Path({str(pidfile)!r}).write_text(str(os.getpid()))\n"
+            f"{body}\n"
+        )
+        script.chmod(0o755)
+        return str(script), pidfile
+
+    return make

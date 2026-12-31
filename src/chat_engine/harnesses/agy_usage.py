@@ -62,12 +62,17 @@ def agy_quota_family(model_id: str) -> str:
 
 @dataclass(frozen=True)
 class AgyUsageBucket:
-    """One quota window of a group. ``remaining_fraction`` is None when disabled or unreadable."""
+    """One quota window of a group.
+
+    ``remaining_fraction`` is the CLI's own value, or None when unreadable. A disabled bucket keeps
+    the CLI's fraction (1 in the live output), so ``disabled`` is the field that tells it apart.
+    """
 
     id: str
     window: str
     remaining_fraction: float | None
     reset_time: datetime | None
+    disabled: bool = False
 
 
 @dataclass(frozen=True)
@@ -118,11 +123,13 @@ def _parse_bucket(raw: Any) -> AgyUsageBucket | None:
     if not isinstance(raw, dict) or not isinstance(raw.get("id"), str):
         return None
     window = raw.get("window")
+    fraction = raw.get("remaining_fraction")
     return AgyUsageBucket(
         id=raw["id"],
         window=window if isinstance(window, str) else "",
-        remaining_fraction=_as_fraction(raw.get("remaining_fraction")),
+        remaining_fraction=_as_fraction(fraction),
         reset_time=_as_time(raw.get("reset_time")),
+        disabled=raw.get("disabled") is True or fraction == "disabled",
     )
 
 
