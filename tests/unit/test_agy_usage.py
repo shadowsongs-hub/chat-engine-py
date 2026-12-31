@@ -214,3 +214,21 @@ def test_quota_state_of_several_spent_buckets_is_the_latest_reset() -> None:
     assert state.exhausted is True
     assert state.bucket == "5h"
     assert state.resets_at == LATER_RESET
+
+
+@pytest.mark.parametrize(
+    ("raw", "disabled"),
+    [
+        ({"disabled": True, "remaining_fraction": 1}, True),
+        ({"remaining_fraction": "disabled"}, True),
+        ({"remaining_fraction": 0.5}, False),
+    ],
+)
+def test_parse_agy_usage_marks_a_disabled_bucket(
+    raw: dict[str, Any], disabled: bool
+) -> None:
+    bucket = {"id": "weekly", "window": "weekly", "reset_time": None, **raw}
+    (group,) = parse_agy_usage(
+        _usage_text({"name": "Gemini Models", "buckets": [bucket]})
+    )
+    assert group.buckets[0].disabled is disabled

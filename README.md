@@ -82,6 +82,14 @@ Layer 2 imports with no FastAPI installed.
   `CallCacheUse`, `cache_miss`, `InitVerdict`, `HarnessRefusal`, `FailureKind`,
   `DriverFailure`, `CallBoundary`, `ChatStreamParser`, `SurfaceCheck`, `StoredImage`,
   `HarnessModel`, `ProbeOutcome`, `HarnessProber`, `QuotaUsage` and `EFFORT_LEVELS`.
+  The quota types are `QuotaSnapshot` (`groups`, `source`, `credits_balance`, `plan_type`,
+  `account_key`), `QuotaGroupSnapshot` (`name`, `windows`) and `QuotaWindowSnapshot` (`window`,
+  `remaining_fraction`, `resets_at`, `disabled`, `status`). `HarnessProber.quota(binary, run)`
+  returns one, or None; `AgyProber` and `CodexProber` answer from a zero-token read (`agy usage
+  --json`, and a short-lived `codex app-server` that is always ended), while `ClaudeProber` and
+  `OpencodeProber` return None and run no command. `quota()` never raises, may block for a few
+  seconds, so call it off the event loop, and an account is reported only as a hashed
+  `account_key`.
   `ChatTurnSpec` carries no app role or payload: `model`, `session_id`, `workspace`, `effort`,
   `compact`, `images`, `system_prompt`, `mcp_config`, `allowed_tools`, `strict_mcp`,
   `add_dirs`, `extra_args`, `pre_tool_command`, `secrets` and `harness_env`. The sandboxed

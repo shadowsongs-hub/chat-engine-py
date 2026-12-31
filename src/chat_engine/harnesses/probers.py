@@ -4,11 +4,16 @@ A probe runs local commands only: no model is called, and no command output is k
 login flag and the model list.
 """
 
-import hashlib
 import json
+import subprocess
+from datetime import UTC, datetime
 
 from chat_engine.harnesses.agy_usage import (
+    AgyUsageBucket,
+    AgyUsageGroup,
+    UsageRunner,
     agy_quota_state,
+    read_agy_usage,
     split_agy_effort,
 )
 from chat_engine.harnesses.base import (
@@ -16,8 +21,15 @@ from chat_engine.harnesses.base import (
     HarnessModel,
     ProbeOutcome,
     ProbeRunner,
+    QuotaGroupSnapshot,
+    QuotaSnapshot,
     QuotaUsage,
+    QuotaWindowSnapshot,
+    hash_account_id,
+    quota_fraction,
+    quota_status,
 )
+from chat_engine.harnesses.codex_usage import read_codex_quota
 
 #: The claude-code models the console offers: the aliases and the versioned IDs, as the fallback
 #: when a probe has no models.
@@ -34,14 +46,6 @@ GO_PROVIDER = "opencode-go"
 
 #: The text agy prints when no account is signed in, lower-cased for the match.
 _AGY_SIGN_IN = "sign in"
-
-
-def hash_account_id(raw: str) -> str:
-    """The first 16 hex characters of sha256 of ``raw``'s UTF-8 bytes.
-
-    Account identities are reported only in this hashed form; the raw value is never kept.
-    """
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
 class ClaudeProber:
@@ -85,6 +89,10 @@ class ClaudeProber:
             HarnessModel(id=model, efforts=tuple(EFFORT_LEVELS))
             for model in CLAUDE_MODELS
         )
+
+    def quota(self, binary: str, run: ProbeRunner) -> QuotaSnapshot | None:
+        """None. claude's quota is observed from its own stream, so no command runs here."""
+        return None
 
 
 class OpencodeProber:
@@ -148,6 +156,10 @@ class OpencodeProber:
             return None
         return parse_api_models(completed.stdout) or None
 
+    def quota(self, binary: str, run: ProbeRunner) -> QuotaSnapshot | None:
+        """None. opencode's quota is not probed, so no command runs here."""
+        return None
+
 
 class AgyProber:
     """``agy models``: the model list, which needs a sign-in and no model call.
@@ -175,6 +187,28 @@ class AgyProber:
             return None
         return _agy_models(completed.stdout) or None
 
+    def quota(self, binary: str, run: ProbeRunner) -> QuotaSnapshot | None:
+        """The agy quota groups from ``agy usage --json``: no model call.
+
+        ``run`` is the probe's command runner, and it is the only process this makes. The supplied
+        ProbeRunner controls the timeout: the adapter discards the usage reader's timeout kwarg.
+        Returns None when the usage is unreadable or has no group with a window. A window whose
+        reset time cannot be converted to UTC keeps its other fields with ``resets_at`` None.
+        Never raises.
+        """
+        try:
+            groups = read_agy_usage(binary, _usage_runner(run))
+        except (ValueError, OverflowError, RecursionError):
+            return None
+        if groups is None:
+            return None
+        snapshots = tuple(
+            snapshot
+            for snapshot in map(_agy_group_snapshot, groups)
+            if snapshot is not None
+        )
+        return QuotaSnapshot(groups=snapshots) if snapshots else None
+
 
 class CodexProber:
     """``codex login status`` and ``codex debug models``. Local commands only, no model call (D13).
@@ -200,6 +234,68 @@ class CodexProber:
         if completed is None or completed.returncode != 0:
             return None
         return _codex_models(completed.stdout) or None
+
+    def quota(self, binary: str, run: ProbeRunner) -> QuotaSnapshot | None:
+        """The codex rate limits from a short-lived ``codex app-server``: no model call.
+
+        ``run`` is not used. The exchange holds the child's stdin open until the answer arrives,
+        which ``ProbeRunner`` cannot do, so the child is started here and always ended before this
+        returns (design D6). A consumer that swaps in a fake ``run`` still starts a real child. It
+        may block for up to about 17 seconds, so call it off the event loop.
+        """
+        return read_codex_quota(binary)
+
+
+def _usage_runner(run: ProbeRunner) -> UsageRunner:
+    """Adapt a ``ProbeRunner`` to the ``subprocess.run`` shape the agy usage reader calls.
+
+    The keyword arguments are ignored: the probe runner has its own timeout. A probe that did not
+    finish raises ``SubprocessError``, which the reader turns into None.
+    """
+
+    def usage(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        completed = run(argv)
+        if completed is None:
+            raise subprocess.SubprocessError("agy usage did not finish")
+        return completed
+
+    return usage
+
+
+def _agy_group_snapshot(group: AgyUsageGroup) -> QuotaGroupSnapshot | None:
+    """One agy group as a snapshot, or None when it has no bucket."""
+    if not group.buckets:
+        return None
+    return QuotaGroupSnapshot(
+        name=group.name,
+        windows=tuple(_agy_window_snapshot(bucket) for bucket in group.buckets),
+    )
+
+
+def _agy_window_snapshot(bucket: AgyUsageBucket) -> QuotaWindowSnapshot:
+    """One agy bucket. A disabled window reports no fraction, not the CLI's 1."""
+    fraction = (
+        None
+        if bucket.disabled or bucket.remaining_fraction is None
+        else quota_fraction(bucket.remaining_fraction)
+    )
+    return QuotaWindowSnapshot(
+        window=bucket.window or bucket.id,
+        remaining_fraction=fraction,
+        resets_at=_agy_reset(bucket.reset_time),
+        disabled=bucket.disabled,
+        status=None if bucket.disabled else quota_status(fraction),
+    )
+
+
+def _agy_reset(reset_time: datetime | None) -> datetime | None:
+    """The reset as UTC, or None when it is absent or cannot be converted (e.g. year 0001)."""
+    if reset_time is None:
+        return None
+    try:
+        return reset_time.astimezone(UTC)
+    except (OverflowError, ValueError):
+        return None
 
 
 def _codex_models(text: str) -> tuple[HarnessModel, ...]:

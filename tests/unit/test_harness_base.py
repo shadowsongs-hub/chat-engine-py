@@ -14,6 +14,8 @@ from chat_engine.harnesses.base import (
     DriverFailure,
     FailureKind,
     HarnessCacheProfile,
+    HarnessModel,
+    HarnessProber,
     cache_miss,
     driver_failure,
 )
@@ -183,3 +185,16 @@ def test_a_built_in_lookup_returns_a_driver_with_argv(name: str) -> None:
 
     assert driver.name == name
     assert callable(driver.argv)
+
+
+def test_a_prober_that_inherits_the_protocol_has_no_quota() -> None:
+    class LoginOnly(HarnessProber):
+        def login(self, binary, run):  # pragma: no cover - not called here
+            raise AssertionError("login is not part of this test")
+
+        def models(
+            self, binary, run
+        ) -> tuple[HarnessModel, ...] | None:  # pragma: no cover
+            return None
+
+    assert LoginOnly().quota("bin", lambda argv: None) is None

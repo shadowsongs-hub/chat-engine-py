@@ -7,6 +7,8 @@ itself names no harness.
 This module imports no driver and no runner module, so a driver can import it without a cycle.
 """
 
+import hashlib
+import math
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -271,6 +273,74 @@ class ProbeOutcome:
     provider_account_keys: tuple[tuple[str, str], ...] = ()
 
 
+def hash_account_id(raw: str) -> str:
+    """The first 16 hex characters of sha256 of ``raw``'s UTF-8 bytes.
+
+    Account identities are reported only in this hashed form; the raw value is never kept.
+    """
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+@dataclass(frozen=True)
+class QuotaWindowSnapshot:
+    """One quota window of a group.
+
+    ``window`` is the label, such as ``5h`` or ``weekly``. ``remaining_fraction`` runs from 0 to
+    1, and is None when the window is disabled or its value cannot be read. ``resets_at`` is an
+    aware UTC time. ``disabled`` is True for a window the account does not use. ``status`` is
+    None when it is unknown, ``exhausted`` when nothing is left, ``warning`` when the harness
+    itself reports a low window, and ``allowed`` otherwise.
+    """
+
+    window: str
+    remaining_fraction: float | None
+    resets_at: datetime | None
+    disabled: bool = False
+    status: Literal["allowed", "warning", "exhausted"] | None = None
+
+
+@dataclass(frozen=True)
+class QuotaGroupSnapshot:
+    """One quota group of a harness, with its windows in report order."""
+
+    name: str
+    windows: tuple[QuotaWindowSnapshot, ...]
+
+
+@dataclass(frozen=True)
+class QuotaSnapshot:
+    """The quota one harness reports for its account, normalized.
+
+    ``source`` is ``probed`` when a probe asked the CLI, and ``observed`` when the harness itself
+    reported it. ``credits_balance`` keeps the CLI's decimal string. ``plan_type`` is the CLI's
+    own plan name. ``account_key`` is ``hash_account_id`` of the account id, never the raw id; it
+    is None when the harness reports no account.
+    """
+
+    groups: tuple[QuotaGroupSnapshot, ...]
+    source: Literal["probed", "observed"] = "probed"
+    credits_balance: str | None = None
+    plan_type: str | None = None
+    account_key: str | None = None
+
+
+def quota_fraction(value: float) -> float | None:
+    """A remaining fraction clamped to 0..1, or None when ``value`` is not finite."""
+    if not math.isfinite(value):
+        return None
+    return min(max(value, 0.0), 1.0)
+
+
+def quota_status(fraction: float | None) -> Literal["allowed", "exhausted"] | None:
+    """The status of a window from its remaining fraction: None when unknown, else exhausted at 0.
+
+    A probe never reports ``warning``: neither CLI gives a threshold, so that is the consumer's.
+    """
+    if fraction is None:
+        return None
+    return "exhausted" if fraction <= 0 else "allowed"
+
+
 class HarnessProber(Protocol):
     """The host-side probe of one coding harness. It runs local commands only, never calls a
     model, and never raises."""
@@ -280,6 +350,15 @@ class HarnessProber(Protocol):
     def models(
         self, binary: str, run: ProbeRunner
     ) -> tuple[HarnessModel, ...] | None: ...
+
+    def quota(self, binary: str, run: ProbeRunner) -> QuotaSnapshot | None:
+        """The account's quota, or None when the harness reports none.
+
+        It calls no model and never raises. It may block for a while, so call it off the event
+        loop, as for the other probes. A prober may start its own child process and ignore
+        ``run``, so a consumer that swaps in a fake ``run`` still starts a real child.
+        """
+        return None
 
 
 @dataclass(frozen=True)
