@@ -6,7 +6,7 @@ login flag and the model list.
 
 import json
 import subprocess
-from datetime import UTC
+from datetime import UTC, datetime
 
 from chat_engine.harnesses.agy_usage import (
     AgyUsageBucket,
@@ -190,9 +190,11 @@ class AgyProber:
     def quota(self, binary: str, run: ProbeRunner) -> QuotaSnapshot | None:
         """The agy quota groups from ``agy usage --json``: no model call.
 
-        ``run`` is the probe's command runner, and it is the only process this makes. The agy
-        usage reader gets it through an adapter, so its own timeout applies. Returns None when the
-        usage is unreadable or has no group with a window. Never raises.
+        ``run`` is the probe's command runner, and it is the only process this makes. The supplied
+        ProbeRunner controls the timeout: the adapter discards the usage reader's timeout kwarg.
+        Returns None when the usage is unreadable or has no group with a window. A window whose
+        reset time cannot be converted to UTC keeps its other fields with ``resets_at`` None.
+        Never raises.
         """
         try:
             groups = read_agy_usage(binary, _usage_runner(run))
@@ -280,12 +282,20 @@ def _agy_window_snapshot(bucket: AgyUsageBucket) -> QuotaWindowSnapshot:
     return QuotaWindowSnapshot(
         window=bucket.window or bucket.id,
         remaining_fraction=fraction,
-        resets_at=None
-        if bucket.reset_time is None
-        else bucket.reset_time.astimezone(UTC),
+        resets_at=_agy_reset(bucket.reset_time),
         disabled=bucket.disabled,
         status=None if bucket.disabled else quota_status(fraction),
     )
+
+
+def _agy_reset(reset_time: datetime | None) -> datetime | None:
+    """The reset as UTC, or None when it is absent or cannot be converted (e.g. year 0001)."""
+    if reset_time is None:
+        return None
+    try:
+        return reset_time.astimezone(UTC)
+    except (OverflowError, ValueError):
+        return None
 
 
 def _codex_models(text: str) -> tuple[HarnessModel, ...]:

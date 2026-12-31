@@ -266,7 +266,8 @@ def _exchange(binary: str, deadline: float) -> dict[str, Any] | None:
                 },
             },
         )
-        if replies.await_response(_RPC_INIT_ID, deadline) is None:
+        init = replies.await_response(_RPC_INIT_ID, deadline)
+        if init is None or "error" in init:
             return None
         _send(proc.stdin, {"method": "initialized"})
         # Stdin stays open until the answer arrives: closing it early makes codex exit without one.

@@ -817,6 +817,44 @@ def test_agy_quota_gives_none_when_usage_is_unreadable(run) -> None:
     assert AgyProber().quota("agy", run) is None
 
 
+def test_agy_quota_keeps_a_window_whose_reset_time_cannot_convert_to_utc() -> None:
+    usage = json.dumps(
+        {
+            "command": {
+                "data": {
+                    "groups": [
+                        {
+                            "name": "Gemini Models",
+                            "buckets": [
+                                {
+                                    "id": "weekly",
+                                    "window": "weekly",
+                                    "remaining_fraction": 0.5,
+                                    "reset_time": "0001-01-01T00:00:00+01:00",
+                                },
+                                {
+                                    "id": "5h",
+                                    "window": "5h",
+                                    "remaining_fraction": 0.82,
+                                    "reset_time": "2026-12-31T16:00:00+00:00",
+                                },
+                            ],
+                        }
+                    ]
+                }
+            }
+        }
+    )
+
+    snapshot = AgyProber().quota("agy", _run(stdout=usage))
+
+    assert snapshot is not None
+    weekly, five_hour = snapshot.groups[0].windows
+    assert weekly.resets_at is None
+    assert weekly.remaining_fraction == pytest.approx(0.5)
+    assert five_hour.resets_at == datetime(2026, 12, 31, 16, 0, 0, tzinfo=UTC)
+
+
 @pytest.mark.parametrize(
     "prober", [ClaudeProber(), OpencodeProber()], ids=["claude", "opencode"]
 )

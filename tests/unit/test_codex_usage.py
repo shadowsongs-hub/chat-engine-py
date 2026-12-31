@@ -245,5 +245,31 @@ def test_read_gives_none_and_ends_the_child_on_a_failed_exchange(
     _assert_child_gone(pidfile)
 
 
+def test_read_stops_at_an_initialize_error_without_sending_the_rate_limit_request(
+    fake_codex, tmp_path: Path
+) -> None:
+    received = tmp_path / "rate-limit-request"
+    body = (
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        "for line in sys.stdin:\n"
+        "    message = json.loads(line)\n"
+        "    if message.get('method') == 'initialize':\n"
+        "        print(json.dumps({'id': 0, 'error': {'code': -32600,"
+        " 'message': 'refused'}}), flush=True)\n"
+        "    elif message.get('method') == 'account/rateLimits/read':\n"
+        f"        Path({str(received)!r}).write_text('received')\n"
+    )
+    binary, pidfile = fake_codex(body)
+
+    started = time.monotonic()
+    snapshot = read_codex_quota(binary, timeout_s=5.0)
+
+    assert snapshot is None
+    assert time.monotonic() - started < 2.0
+    assert not received.exists()
+    _assert_child_gone(pidfile)
+
+
 def test_read_gives_none_for_a_binary_that_does_not_exist(tmp_path: Path) -> None:
     assert read_codex_quota(str(tmp_path / "no-such-codex")) is None
