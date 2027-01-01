@@ -152,12 +152,19 @@ print(after)
 
     assert result.returncode == 0, result.stderr
     before, names, after = result.stdout.strip().splitlines()
-    assert "claude_code" not in before and "agy" not in before
-    assert "opencode" not in before and "codex" not in before
+    # Exact quoted driver module names: a bare substring would also match helper
+    # modules such as agy_usage and codex_usage, which are not drivers.
+    driver_modules = [
+        "'chat_engine.harnesses.claude_code'",
+        "'chat_engine.harnesses.agy'",
+        "'chat_engine.harnesses.opencode'",
+        "'chat_engine.harnesses.codex'",
+    ]
+    for module in driver_modules:
+        assert module not in before
+        assert module in after
     assert "'claude-code'" in names and "'agy'" in names and "'opencode'" in names
     assert "'codex'" in names
-    assert "claude_code" in after and "agy" in after and "opencode" in after
-    assert "codex" in after
 
 
 def test_failure_kind_upstream_unavailable_round_trips() -> None:

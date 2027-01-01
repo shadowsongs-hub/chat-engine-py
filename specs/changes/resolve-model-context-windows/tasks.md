@@ -63,6 +63,6 @@ Write the listed test cases before the code of each task.
 
 ## 3. Checks
 
-- [ ] 3.1 Run the repository checks.
+- [x] 3.1 Run the repository checks.
   Validation: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src` and
   `uv run pytest tests/unit` all pass.
