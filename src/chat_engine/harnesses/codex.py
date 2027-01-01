@@ -45,6 +45,7 @@ from chat_engine.harnesses.base import (
     SurfaceCheck,
 )
 from chat_engine.harnesses.claude_stream import tool_path
+from chat_engine.harnesses.context_windows import context_window_for_model
 from chat_engine.harnesses.pricing import codex_turn_cost
 from chat_engine.harnesses.registry import CODEX_HARNESS, register_chat_harness
 
@@ -384,6 +385,7 @@ class CodexChatParser:
             cache_write_tokens=_count(usage.get("cache_write_input_tokens")),
             cost_usd=codex_turn_cost(self.model, usage),
             context_tokens=None,
+            context_window=context_window_for_model(self.model, harness=CODEX_HARNESS),
         )
 
     def verify(self, value: Mapping[str, Any]) -> InitVerdict:

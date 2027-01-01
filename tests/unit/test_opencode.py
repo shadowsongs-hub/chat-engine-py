@@ -265,6 +265,25 @@ def test_the_parser_maps_the_stream_and_sums_its_usage(tmp_path: Path) -> None:
     assert (done.usage.cache_read_tokens, done.usage.cache_write_tokens) == (9, 4)
     assert done.usage.context_tokens == 20 + 7
     assert done.usage.cost_usd is None
+    assert done.usage.context_window is None
+
+
+def test_a_catalogued_model_reports_its_context_window(tmp_path: Path) -> None:
+    # TC6 (design D7): the window of the model the turn ran, variant suffix dropped.
+    harness = OpencodeChatHarness()
+    harness.argv(_spec(tmp_path, model="anthropic/claude-opus-5-6#high"))
+    parser = harness.parse(tmp_path, Enricher())
+    lines = [
+        _line("step_start", {"id": "prt_a"}),
+        _line("step_finish", {"reason": "stop", "tokens": _tokens(20, 5, 2, 7, 0)}),
+    ]
+
+    events = _drive(parser, lines)
+
+    done = events[-1]
+    assert isinstance(done, DoneEvent)
+    assert done.usage is not None
+    assert done.usage.context_window == 1_000_000
 
 
 def test_an_error_tool_result_is_sized_from_its_error(tmp_path: Path) -> None:
