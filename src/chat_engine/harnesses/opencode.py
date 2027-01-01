@@ -44,6 +44,7 @@ from chat_engine.harnesses.base import (
     SurfaceCheck,
 )
 from chat_engine.harnesses.claude_stream import tool_path
+from chat_engine.harnesses.context_windows import context_window_for_model
 from chat_engine.harnesses.registry import OPENCODE_HARNESS, register_chat_harness
 
 #: The name of the agent the per-turn config defines. It is passed with ``--agent``.
@@ -296,6 +297,9 @@ class OpencodeChatParser:
             cache_write_tokens=self.cache_write_tokens,
             cost_usd=None,
             context_tokens=self.context_tokens,
+            context_window=context_window_for_model(
+                self.model, harness=OPENCODE_HARNESS
+            ),
         )
 
     def verify(self, value: Mapping[str, Any]) -> InitVerdict:

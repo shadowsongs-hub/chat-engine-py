@@ -30,6 +30,7 @@ from chat_engine.harnesses.base import (
     cache_miss,
     driver_failure,
 )
+from chat_engine.harnesses.context_windows import context_window_for_model
 from chat_engine.harnesses.registry import (
     AGY_HARNESS,
     CLAUDE_CODE_HARNESS,
@@ -73,6 +74,7 @@ __all__ = [
     "cache_miss",
     "chat_harness",
     "chat_harness_names",
+    "context_window_for_model",
     "driver_failure",
     "find_chat_harness",
     "register_chat_harness",

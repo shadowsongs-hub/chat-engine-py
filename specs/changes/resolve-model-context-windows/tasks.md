@@ -4,7 +4,7 @@ Write the listed test cases before the code of each task.
 
 ## 1. Resolver
 
-- [ ] 1.1 Create `src/chat_engine/harnesses/context_windows.py` with a module docstring,
+- [x] 1.1 Create `src/chat_engine/harnesses/context_windows.py` with a module docstring,
   `AGY_CONTEXT_WINDOWS`, `CODEX_CONTEXT_WINDOWS` and `OPENCODE_CONTEXT_WINDOWS` with the values of
   design D3, D4 and D5 (each with a comment naming its source URL and the read date 2027-01-01),
   and `context_window_for_model(model: str | None, *, harness: str) -> int | None` with the
@@ -23,7 +23,7 @@ Write the listed test cases before the code of each task.
     `("opencode-go/glm-5.3-flash", OPENCODE_HARNESS)` and
     `("claude-opus-5-6", CLAUDE_CODE_HARNESS)`.
   Validation: `uv run pytest tests/unit/test_context_windows.py` and `uv run mypy src`.
-- [ ] 1.2 In `src/chat_engine/harnesses/__init__.py`, import `context_window_for_model` from
+- [x] 1.2 In `src/chat_engine/harnesses/__init__.py`, import `context_window_for_model` from
   `chat_engine.harnesses.context_windows` and add it to `__all__` (design D1).
   - TC1: `from chat_engine.harnesses import context_window_for_model` then
     `context_window_for_model("gpt-6.2-sol", harness="codex")` → 500000. Add it as one case in
@@ -34,14 +34,14 @@ Write the listed test cases before the code of each task.
 
 ## 2. Parser wiring
 
-- [ ] 2.1 In `src/chat_engine/harnesses/agy.py`, pass
+- [x] 2.1 In `src/chat_engine/harnesses/agy.py`, pass
   `context_window=context_window_for_model(self.model, harness=AGY_HARNESS)` in
   `AgyChatParser._turn_usage` (design D7). Leave `_add_usage` and `context_tokens` as they are.
   - TC1: extend `test_the_parser_maps_the_stream_and_sums_its_usage` in `tests/unit/test_agy.py`
     (its `INIT` names `gemini-4-neon-low`) → `done.usage.context_window == 512000`, and
     `done.usage.context_tokens == 10 + 30` still holds.
   Validation: `uv run pytest tests/unit/test_agy.py`.
-- [ ] 2.2 In `src/chat_engine/harnesses/opencode.py`, pass
+- [x] 2.2 In `src/chat_engine/harnesses/opencode.py`, pass
   `context_window=context_window_for_model(self.model, harness=OPENCODE_HARNESS)` in
   `OpencodeChatParser.turn_usage` (design D7).
   - TC1: a parser built for `anthropic/claude-opus-5-6#high`, fed one `step_start` and one
@@ -51,7 +51,7 @@ Write the listed test cases before the code of each task.
   - Unknown model gives None: extend `test_the_parser_maps_the_stream_and_sums_its_usage` (its
     model is `opencode-go/glm-5.3-flash`) with `done.usage.context_window is None`.
   Validation: `uv run pytest tests/unit/test_opencode.py`.
-- [ ] 2.3 In `src/chat_engine/harnesses/codex.py`, pass
+- [x] 2.3 In `src/chat_engine/harnesses/codex.py`, pass
   `context_window=context_window_for_model(self.model, harness=CODEX_HARNESS)` in
   `CodexChatParser.turn_usage` (design D7). Leave `context_tokens=None`.
   - TC1: `CodexChatParser(tmp_path, Plain(), model="gpt-6.3-astra")` fed `turn.started` and a

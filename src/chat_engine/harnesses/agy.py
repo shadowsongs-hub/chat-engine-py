@@ -46,6 +46,7 @@ from chat_engine.harnesses.base import (
     SurfaceCheck,
 )
 from chat_engine.harnesses.claude_stream import tool_path
+from chat_engine.harnesses.context_windows import context_window_for_model
 from chat_engine.harnesses.registry import AGY_HARNESS, register_chat_harness
 
 #: The default turn directory name. The runner's ``turn_dir_name`` default equals it, so the marker
@@ -604,6 +605,7 @@ class AgyChatParser:
             cache_write_tokens=0,
             cost_usd=None,
             context_tokens=self.context_tokens,
+            context_window=context_window_for_model(self.model, harness=AGY_HARNESS),
         )
 
     def _tool_events(self, step: dict[str, Any]) -> list[ChatEvent]:

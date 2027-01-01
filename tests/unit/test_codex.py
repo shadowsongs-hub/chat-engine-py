@@ -273,6 +273,27 @@ def test_env_adds_the_server_values_and_stdin_names_the_images(tmp_path: Path) -
 # ---- Task 2.3 and 2.4: the parser ------------------------------------------------------------
 
 
+def test_a_catalogued_codex_model_reports_its_context_window(tmp_path: Path) -> None:
+    # TC (design D7): the Codex default window; the per-call context stays None.
+    parser = CodexChatParser(tmp_path, Plain(), model="gpt-6.3-astra")
+    lines = [
+        _line("thread.started", thread_id=THREAD),
+        _line("turn.started"),
+        _line(
+            "item.completed", item={"id": "m1", "type": "agent_message", "text": "ok"}
+        ),
+        _line("turn.completed", usage=_usage(10, 0, 0, 1)),
+    ]
+
+    events = _drive(parser, lines)
+
+    done = events[-1]
+    assert isinstance(done, DoneEvent)
+    assert done.usage is not None
+    assert done.usage.context_window == 272_000
+    assert done.usage.context_tokens is None
+
+
 def test_the_parser_maps_a_turn_and_its_usage(tmp_path: Path) -> None:
     # TC6 (D9, D12): thread, tool, result, text and the usage split of the turn.
     parser = CodexChatParser(tmp_path, Plain(), model=PRICED)
@@ -332,6 +353,8 @@ def test_the_parser_maps_a_turn_and_its_usage(tmp_path: Path) -> None:
             ),
         ),
     ]
+    # An uncatalogued model gives no window.
+    assert events[-1].usage.context_window is None
 
 
 def test_the_parser_maps_item_variants(tmp_path: Path) -> None:

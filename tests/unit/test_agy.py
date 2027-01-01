@@ -337,6 +337,7 @@ def test_the_parser_maps_the_stream_and_sums_its_usage(tmp_path: Path) -> None:
     assert done.usage.cache_read_tokens == 30
     assert done.usage.cache_write_tokens == 0
     assert done.usage.context_tokens == 10 + 30
+    assert done.usage.context_window == 512_000
 
 
 def test_an_error_result_carries_its_error_text(tmp_path: Path) -> None:
