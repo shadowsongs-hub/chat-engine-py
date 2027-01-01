@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.2.7](https://github.com/shadowsongs-hub/chat-engine-py/compare/chat-engine-py-v0.2.6...chat-engine-py-v0.2.7) (2027-01-01)
+
+
+### Features
+
+* **harnesses:** add zero-token quota probes for agy and codex (HARN-5435) ([02b9ba3](https://github.com/shadowsongs-hub/chat-engine-py/commit/02b9ba3803b0fdd531bdf6d796d8ce4768382135))
+* **harnesses:** add zero-token quota probes for agy and codex (HARN-5435) ([0a1fe94](https://github.com/shadowsongs-hub/chat-engine-py/commit/0a1fe94efeb0be16f702f40a57263a699a180f80))
+* **harnesses:** report model context window for agy, opencode and codex turns (HARN-5474) ([23b30e9](https://github.com/shadowsongs-hub/chat-engine-py/commit/23b30e92e27ed0ee20cf4fa2df1f130abe9063a2))
+* **harnesses:** report model context window for agy, opencode and codex turns (HARN-5474) ([0bdc585](https://github.com/shadowsongs-hub/chat-engine-py/commit/0bdc5852b13af22c7edf516529b2727d1398eedf))
+
+
+### Bug Fixes
+
+* **harnesses:** stop codex on initialize error and keep agy windows with unconvertible reset (HARN-5435) ([dffa41c](https://github.com/shadowsongs-hub/chat-engine-py/commit/dffa41c6190eedbd218c7012e6bdef8f2c47e053))
+* report claude logged-out when auth status exits non-zero ([73f72bb](https://github.com/shadowsongs-hub/chat-engine-py/commit/73f72bb046fb618918185f1ef86380dbc4d3e1cd))
+* report claude logged-out when auth status exits non-zero (HARN-5339) ([fa5e141](https://github.com/shadowsongs-hub/chat-engine-py/commit/fa5e141c30aa0691e0bcbc292abcd863c37c9d66))
+
+
+### Documentation
+
+* **specs:** plan model context windows for agy, opencode and codex turns ([5d2cdfd](https://github.com/shadowsongs-hub/chat-engine-py/commit/5d2cdfd28360a1c3ca5a5a48db46256bf6ed5289))
+* **specs:** plan zero-token quota probes for agy and codex (HARN-5435) ([38c2cef](https://github.com/shadowsongs-hub/chat-engine-py/commit/38c2cef76418dc1e7f1cffda792e7375f49638de))
+
 ## [0.2.6](https://github.com/shadowsongs-hub/chat-engine-py/compare/chat-engine-py-v0.2.5...chat-engine-py-v0.2.6) (2026-12-25)
 
 
